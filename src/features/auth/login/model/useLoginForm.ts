@@ -9,6 +9,7 @@ import { isAxiosError } from 'axios';
 import { userApi, useUserStore, type AuthSession } from '@/entities/user';
 import { ROUTES } from '@/shared/config/routes';
 import { tokenManager } from '@/shared/api/tokenManager';
+import { toSafeRedirect } from '@/shared/utils/safeRedirect';
 
 import { loginSchema, type LoginFormInput } from '../schema';
 import type { LoginDto } from '../types';
@@ -28,7 +29,7 @@ export function useLoginForm() {
     onSuccess: (session) => {
       tokenManager.set(session.accessToken);
       setUser(session.user);
-      router.replace(searchParams.get('next') ?? ROUTES.DASHBOARD);
+      router.replace(toSafeRedirect(searchParams.get('next'), ROUTES.DASHBOARD));
     },
   });
 
