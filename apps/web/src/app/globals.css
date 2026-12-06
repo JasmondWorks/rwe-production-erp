@@ -1,0 +1,114 @@
+@import "tailwindcss";
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Brand tokens are declared once under :root; @theme inline maps them into
+ * Tailwind's namespace. The indirection is the point — .dark overrides the
+ * value and every utility follows without a second set of classes.
+ *
+ * Never hardcode a colour in a component. If a shade is missing, add a token
+ * here first, then use its utility.
+ */
+@theme inline {
+  /* Brand -> bg-brand-primary, text-brand-accent, ... */
+  --color-brand-bg: var(--brand-bg);
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-primaryLight: var(--brand-primaryLight);
+  --color-brand-primaryVeryLight: var(--brand-primaryVeryLight);
+  --color-brand-secondary: var(--brand-secondary);
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-muted: var(--brand-muted);
+
+  /* Semantic tokens */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-accent: var(--accent);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  /* HSL so lightness can be nudged without re-picking a colour */
+  --brand-bg: hsl(0, 0%, 98%);
+  --brand-primary: hsl(152, 100%, 20%);
+  --brand-primaryLight: hsl(149, 84%, 27%);
+  --brand-primaryVeryLight: hsl(125, 40%, 94%);
+  --brand-secondary: hsl(39, 82%, 53%);
+  --brand-accent: hsl(220, 76%, 60%);
+  --brand-muted: hsl(215.4, 16.3%, 46.9%);
+
+  /* Semantic tokens point at brand tokens, so a rebrand is a one-line change */
+  --primary: var(--brand-primary);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: var(--brand-secondary);
+  --accent: var(--brand-accent);
+  --muted-foreground: var(--brand-muted);
+  --ring: var(--brand-primary);
+
+  --background: hsl(0, 0%, 100%);
+  --foreground: hsl(222.2, 84%, 4.9%);
+  --card: hsl(0, 0%, 100%);
+  --card-foreground: hsl(222.2, 84%, 4.9%);
+  --muted: hsl(210, 40%, 96.1%);
+  --border: hsl(214.3, 31.8%, 91.4%);
+  --input: hsl(214.3, 31.8%, 91.4%);
+  --destructive: hsl(0, 84.2%, 60.2%);
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --success: hsl(142, 71%, 35%);
+  --warning: hsl(39, 82%, 45%);
+
+  --radius: 0.75rem;
+}
+
+.dark {
+  /* Only override what changes — everything else inherits */
+  --brand-bg: hsl(222.2, 84%, 4.9%);
+  --brand-primary: hsl(150, 62%, 45%);
+  --brand-primaryLight: hsl(150, 50%, 56%);
+  --brand-primaryVeryLight: hsl(152, 24%, 18%);
+  --brand-muted: hsl(215, 20.2%, 65.1%);
+
+  --background: hsl(222.2, 84%, 4.9%);
+  --foreground: hsl(210, 40%, 98%);
+  --card: hsl(222.2, 47.4%, 11.2%);
+  --card-foreground: hsl(210, 40%, 98%);
+  --muted: hsl(217.2, 32.6%, 17.5%);
+  --border: hsl(217.2, 32.6%, 20%);
+  --input: hsl(217.2, 32.6%, 20%);
+  --primary-foreground: hsl(222.2, 47.4%, 11.2%);
+  --success: hsl(142, 60%, 50%);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* House style: faint border, no shadow — mixing the two reads as two systems. */
+@utility card-surface {
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}

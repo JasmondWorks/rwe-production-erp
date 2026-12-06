@@ -1,38 +1,24 @@
 {
   "name": "rwe-erp",
-  "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@11.17.0",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint",
-    "typecheck": "tsc --noEmit",
-    "check": "pnpm run typecheck && pnpm run lint"
-  },
-  "dependencies": {
-    "@hookform/resolvers": "^7.0.12",
-    "@tanstack/react-query": "^5.108.5",
-    "@tanstack/react-query-devtools": "^5.108.5",
-    "axios": "^1.22.0",
-    "clsx": "^2.1.1",
-    "next": "16.5.0",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "react-hook-form": "^7.92.0",
-    "tailwind-merge": "^3.7.3",
-    "zod": "^4.6.7",
-    "zustand": "^5.1.0"
-  },
-  "devDependencies": {
-    "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^10",
-    "eslint-config-next": "16.5.0",
-    "tailwindcss": "4.3.3",
-    "typescript": "^5"
-  },
-  "packageManager": "pnpm@11.17.0"
+    "dev": "pnpm -r --parallel run dev",
+    "dev:api": "pnpm --filter @erp/api run dev",
+    "dev:web": "pnpm --filter @erp/web run dev",
+    "build": "pnpm -r run build",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "pnpm -r run lint",
+    "check": "pnpm run typecheck && pnpm run lint",
+    "test": "pnpm -r run test",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @erp/api run db:migrate",
+    "db:seed": "pnpm --filter @erp/api run db:seed",
+    "build:contracts": "pnpm --filter @erp/api run build:contracts",
+    "postinstall": "pnpm --filter @erp/api run build:contracts || true"
+  }
 }

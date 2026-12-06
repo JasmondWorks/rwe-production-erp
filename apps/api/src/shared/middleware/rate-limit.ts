@@ -1,0 +1,41 @@
+import rateLimit, { type Options } from 'express-rate-limit';
+
+import { isTest } from '../../config/env.js';
+
+const shared: Partial<Options> = {
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => isTest,
+  handler: (_req, res) => {
+    res.status(429).json({
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many attempts. Try again later.',
+        requestId: 'rate-limited',
+      },
+    });
+  },
+};
+
+/**
+ * 10 attempts per 15 minutes, keyed on IP *and* submitted email (FR-AUTH-12),
+ * so one noisy office IP cannot lock out every account behind it and a single
+ * account cannot be sprayed from one address.
+ */
+export const loginRateLimit = rateLimit({
+  ...shared,
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  keyGenerator: (req) => {
+    const body = req.body as { email?: unknown } | undefined;
+    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+    return `${req.ip ?? 'unknown'}|${email}`;
+  },
+});
+
+/** Broad ceiling so a loop in a client cannot saturate the instance. */
+export const globalRateLimit = rateLimit({
+  ...shared,
+  windowMs: 60 * 1000,
+  limit: 600,
+});

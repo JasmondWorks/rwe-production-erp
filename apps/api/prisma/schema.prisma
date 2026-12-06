@@ -1,0 +1,34 @@
+// Electronics ERP — M0 Foundation.
+// Only the User model is materialised; the master-data, inventory, production
+// and distribution models arrive with M1–M4 per the System Design Document.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Prisma 7: the connection URL lives in prisma.config.ts and the runtime
+// client is handed a driver adapter. See src/shared/db/prisma.ts.
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  STORE
+  PRODUCTION
+}
+
+model User {
+  id                 String    @id @default(uuid())
+  name               String
+  email              String    @unique
+  passwordHash       String
+  role               Role
+  isActive           Boolean   @default(true)
+  mustChangePassword Boolean   @default(true)
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([role, isActive])
+}
