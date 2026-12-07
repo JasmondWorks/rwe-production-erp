@@ -98,6 +98,30 @@ export {
 } from './modules/products/dtos/index.js';
 
 export {
+  componentBatchInput,
+  listComponentBatchesQuery,
+  adjustBatchBody,
+  adjustmentReason,
+  componentBatchResponse,
+  codeParam,
+  type ComponentBatchInput,
+  type ListComponentBatchesQuery,
+  type AdjustBatchBody,
+  type ComponentBatchResponse,
+} from './modules/component-batches/dtos/index.js';
+
+export {
+  createDeliveryBody,
+  listDeliveriesQuery,
+  deliveryResponse,
+  deliveryDetailResponse,
+  type CreateDeliveryBody,
+  type ListDeliveriesQuery,
+  type DeliveryResponse,
+  type DeliveryDetailResponse,
+} from './modules/deliveries/dtos/index.js';
+
+export {
   id,
   idParam,
   dt,

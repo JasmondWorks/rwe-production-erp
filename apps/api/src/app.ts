@@ -15,7 +15,9 @@ import {
 import { logger } from './shared/utils/logger.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { categoriesRoutes } from './modules/categories/categories.routes.js';
+import { componentBatchesRoutes } from './modules/component-batches/component-batches.routes.js';
 import { componentsRoutes } from './modules/components/components.routes.js';
+import { deliveriesRoutes } from './modules/deliveries/deliveries.routes.js';
 import { distributorsRoutes } from './modules/distributors/distributors.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { manufacturersRoutes } from './modules/manufacturers/manufacturers.routes.js';
@@ -76,6 +78,10 @@ export function createApp(): Express {
   app.use('/api/v1/distributors', distributorsRoutes);
   app.use('/api/v1/components', componentsRoutes);
   app.use('/api/v1/products', productsRoutes);
+
+  // M2 inbound inventory
+  app.use('/api/v1/deliveries', deliveriesRoutes);
+  app.use('/api/v1/component-batches', componentBatchesRoutes);
 
   // 9. unmatched, then 10. the single error mapping — must be last
   app.use(notFoundHandler);
