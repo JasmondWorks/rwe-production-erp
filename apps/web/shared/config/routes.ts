@@ -11,7 +11,7 @@ export const ROUTES = {
   PRODUCTS: "/products",
   DELIVERIES: "/deliveries",
   STOCK: "/stock",
-  BATCHES: "/batches",
+  PRODUCTION: "/production",
   SHIPMENTS: "/shipments",
   TRACE: "/trace",
   USERS: "/users",

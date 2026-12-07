@@ -19,7 +19,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { href: ROUTES.MANUFACTURERS, label: "Manufacturers" },
   { href: ROUTES.STOCK, label: "Stock" },
   { href: ROUTES.DELIVERIES, label: "Deliveries" },
-  { href: ROUTES.BATCHES, label: "Batches" },
+  { href: ROUTES.PRODUCTION, label: "Production" },
   { href: ROUTES.SHIPMENTS, label: "Shipments" },
   { href: ROUTES.PRODUCTS, label: "Products" },
   { href: ROUTES.SUPPLIERS, label: "Suppliers" },
