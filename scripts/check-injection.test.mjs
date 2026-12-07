@@ -267,13 +267,24 @@ passes(
 // ---------------------------------------------------------------------------
 
 function testConfigGrowth() {
-  const target = 'apps/web/next.config.ts';
-  const full = join(REPO_ROOT, target);
-
-  if (!existsSync(full)) {
-    console.log('  SKIP  config growth (apps/web/next.config.ts absent)');
+  // Take the target from the baseline rather than hardcoding a path, so this
+  // test runs in any repo that installed the scanner — not just the one it
+  // was written in.
+  const baselinePath = join(REPO_ROOT, 'scripts', 'config-baseline.json');
+  if (!existsSync(baselinePath)) {
+    console.log('  SKIP  config growth (no scripts/config-baseline.json — run --baseline first)');
     return { ok: true, skipped: true };
   }
+
+  const configs = JSON.parse(readFileSync(baselinePath, 'utf8')).configs ?? {};
+  const target = Object.keys(configs).find((path) => existsSync(join(REPO_ROOT, path)));
+
+  if (!target) {
+    console.log('  SKIP  config growth (baseline lists no existing config)');
+    return { ok: true, skipped: true };
+  }
+
+  const full = join(REPO_ROOT, target);
 
   const original = readFileSync(full, 'utf8');
   const results = [];
@@ -284,7 +295,11 @@ function testConfigGrowth() {
     git(['add', '--', target]);
     const small = runScanner();
     git(['reset', '--quiet', '--', target]);
-    results.push({ name: 'small config edit allowed', ok: !small.blocked, out: small.output });
+    results.push({
+      name: `small edit to ${target} allowed`,
+      ok: !small.blocked,
+      out: small.output,
+    });
 
     // 600 bytes appended is over the 500 B allowance.
     writeFileSync(full, `${original}\n// ${'x'.repeat(600)}\n`);
@@ -292,7 +307,7 @@ function testConfigGrowth() {
     const big = runScanner();
     git(['reset', '--quiet', '--', target]);
     results.push({
-      name: 'config grown by 600 B blocked',
+      name: `${target} grown by 600 B blocked`,
       ok: big.blocked && big.output.includes('[config-growth]'),
       out: big.output,
     });
