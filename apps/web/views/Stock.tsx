@@ -1,0 +1,300 @@
+"use client";
+
+import { useState } from "react";
+import { useQueryState } from "nuqs";
+import { ScanLine } from "lucide-react";
+
+import {
+  BatchCodeTag,
+  useAdjustComponentBatch,
+  useComponentBatches,
+  type ComponentBatch,
+} from "@/entities/component-batch";
+import { useAuth } from "@/shared/auth/AuthProvider";
+import { formatDate } from "@/shared/lib/utils";
+import { Alert, AlertDescription } from "@/shared/ui/alert";
+import { Badge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import { InputGroup } from "@/shared/ui/input-group";
+import Modal from "@/shared/ui/modal";
+import { Pagination, Table, type TableColumn } from "@/shared/ui/Table";
+import { toast } from "@/shared/ui/toast";
+import { H1, Muted, P } from "@/shared/ui/typography";
+
+const REASONS = [
+  { value: "COUNT_CORRECTION", label: "Count correction" },
+  { value: "DAMAGED", label: "Damaged" },
+  { value: "LOST", label: "Lost" },
+  { value: "FOUND", label: "Found" },
+  { value: "OTHER", label: "Other" },
+];
+
+/**
+ * Stock is a list of BAGS, not a list of quantities.
+ *
+ * The search box accepts the code printed on a label, which is how a
+ * storekeeper standing at a shelf actually looks something up.
+ */
+export default function Stock() {
+  const { role } = useAuth();
+  const canAdjust = role === "ADMIN" || role === "STORE";
+
+  const [search, setSearch] = useQueryState("q", { defaultValue: "" });
+  const [pageParam, setPageParam] = useQueryState("page", { defaultValue: "1" });
+  const [hideEmpty, setHideEmpty] = useState(true);
+  const page = Math.max(1, Number.parseInt(pageParam, 10) || 1);
+  const trimmed = search.trim();
+
+  const list = useComponentBatches({
+    page,
+    limit: 20,
+    q: trimmed === "" ? undefined : trimmed,
+    hasStock: hideEmpty ? "true" : undefined,
+    sort: "arrivalDate",
+    dir: "desc",
+  });
+
+  const [adjusting, setAdjusting] = useState<ComponentBatch | null>(null);
+
+  const columns: readonly TableColumn<ComponentBatch>[] = [
+    { key: "code", header: "Bag", cell: (row) => <BatchCodeTag code={row.code} /> },
+    {
+      key: "component",
+      header: "Component",
+      cell: (row) => (
+        <span className="flex flex-col">
+          <span className="font-mono text-caption text-text-2">{row.component.sku}</span>
+          <span>
+            {row.component.name}
+            {row.component.value ? ` ${row.component.value}` : ""}
+          </span>
+        </span>
+      ),
+    },
+    { key: "manufacturer", header: "Made by", cell: (row) => row.manufacturer.name },
+    {
+      key: "lotRef",
+      header: "Lot",
+      cell: (row) =>
+        row.lotRef ? (
+          <span className="font-mono text-caption">{row.lotRef}</span>
+        ) : (
+          <span className="text-text-3">—</span>
+        ),
+    },
+    {
+      key: "arrivalDate",
+      header: "Arrived",
+      cell: (row) => formatDate(row.arrivalDate),
+    },
+    {
+      key: "qtyRemaining",
+      header: "Remaining",
+      numeric: true,
+      cell: (row) => row.qtyRemaining.toLocaleString(),
+    },
+    {
+      key: "qtyReceived",
+      header: "Received",
+      numeric: true,
+      cell: (row) => row.qtyReceived.toLocaleString(),
+    },
+    {
+      key: "status",
+      header: "",
+      cell: (row) =>
+        row.isExhausted ? <Badge variant="secondary">Empty</Badge> : <Badge>In stock</Badge>,
+    },
+    ...(canAdjust
+      ? [
+          {
+            key: "actions",
+            header: "",
+            cell: (row: ComponentBatch) => (
+              <Button variant="ghost" size="sm" onClick={() => setAdjusting(row)}>
+                Adjust
+              </Button>
+            ),
+          } satisfies TableColumn<ComponentBatch>,
+        ]
+      : []),
+  ];
+
+  return (
+    <section className="flex flex-col gap-6">
+      <div>
+        <H1 className="text-card-title">Stock</H1>
+        <Muted>
+          Every bag on the shelf. Search by the code printed on a label, or by
+          component SKU.
+        </Muted>
+      </div>
+
+      <div className="flex flex-wrap items-end gap-4">
+        <InputGroup
+          label="Search"
+          placeholder="CB-2026-0001, a lot ref, or a SKU"
+          iconLeft={<ScanLine className="size-4" />}
+          value={search}
+          onValueChange={(next) => {
+            void setSearch(next === "" ? null : next);
+            void setPageParam(null);
+          }}
+          className="max-w-sm"
+          inputClassName="font-mono"
+        />
+        <InputGroup
+          label="Hide empty bags"
+          type="checkbox"
+          value={hideEmpty}
+          onCheckedChange={(next) => {
+            setHideEmpty(next === true);
+            void setPageParam(null);
+          }}
+        />
+      </div>
+
+      <Table
+        caption="Component batches"
+        columns={columns}
+        rows={list.batches}
+        rowKey={(row) => row.id}
+        isLoading={list.isLoading}
+        isError={list.isError}
+        errorMessage={list.error ?? undefined}
+        onRetry={() => void list.refetch()}
+        emptyTitle="No bags match"
+        emptyDescription="Record a delivery to put stock on the shelf."
+        footer={
+          list.meta ? (
+            <Pagination
+              meta={list.meta}
+              isLoading={list.isFetching}
+              onPageChange={(next) => void setPageParam(next === 1 ? null : String(next))}
+            />
+          ) : null
+        }
+      />
+
+      {adjusting ? (
+        <AdjustBagModal batch={adjusting} onClose={() => setAdjusting(null)} />
+      ) : null}
+    </section>
+  );
+}
+
+/** Mounted only while open, so each open starts from the defaults. */
+function AdjustBagModal({
+  batch,
+  onClose,
+}: {
+  batch: ComponentBatch;
+  onClose: () => void;
+}) {
+  const { adjust, isAdjusting } = useAdjustComponentBatch();
+  const [direction, setDirection] = useState("DECREASE");
+  const [qty, setQty] = useState("");
+  const [reason, setReason] = useState("COUNT_CORRECTION");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const amount = Number.parseInt(qty, 10) || 0;
+  const needsNote = reason === "OTHER";
+
+  const onConfirm = async () => {
+    setError(null);
+    if (amount < 1) return setError("Enter a quantity of at least 1.");
+    if (needsNote && note.trim().length < 5) {
+      return setError("A note is required when the reason is Other.");
+    }
+
+    try {
+      const updated = await adjust({
+        id: batch.id,
+        direction: direction as "INCREASE" | "DECREASE",
+        qty: amount,
+        reason: reason as "COUNT_CORRECTION",
+        note: note || undefined,
+      });
+      toast.success(
+        direction === "INCREASE"
+          ? `New bag ${updated.code} created for the extra stock`
+          : `${batch.code} reduced to ${updated.qtyRemaining}`,
+      );
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not adjust the bag");
+    }
+  };
+
+  return (
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={`Adjust ${batch.code}`}
+      subtitle={`${batch.component.sku} · ${batch.qtyRemaining.toLocaleString()} currently on the shelf`}
+      cancelText="Cancel"
+      confirmText={isAdjusting ? "Saving…" : "Record adjustment"}
+      isConfirmDisabled={isAdjusting || amount < 1}
+      onConfirm={() => void onConfirm()}
+    >
+      <div className="flex flex-col gap-4">
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        <InputGroup
+          label="Direction"
+          type="radio"
+          options={[
+            {
+              label: "Decrease",
+              value: "DECREASE",
+              description: "Takes stock off this bag",
+            },
+            {
+              label: "Increase",
+              value: "INCREASE",
+              description: "Creates a NEW bag with its own label — received quantity is never rewritten",
+            },
+          ]}
+          value={direction}
+          onValueChange={setDirection}
+        />
+
+        <InputGroup
+          label="Quantity"
+          type="number"
+          min={1}
+          required
+          value={qty}
+          onValueChange={setQty}
+        />
+
+        <InputGroup
+          label="Reason"
+          type="select"
+          required
+          options={REASONS}
+          value={reason}
+          onValueChange={setReason}
+        />
+
+        <InputGroup
+          label="Note"
+          type="textarea"
+          required={needsNote}
+          helpText={needsNote ? "Required when the reason is Other." : undefined}
+          value={note}
+          onValueChange={setNote}
+        />
+
+        <P className="text-caption text-text-3">
+          Adjustments are ledger entries — nothing is edited or deleted.
+        </P>
+      </div>
+    </Modal>
+  );
+}

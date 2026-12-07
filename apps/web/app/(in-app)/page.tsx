@@ -10,5 +10,5 @@ export default async function DashboardPage() {
   const user = await getSessionAction();
   if (!user) redirect(ROUTES.LOGIN);
 
-  return <Dashboard name={user.name} role={user.role} />;
+  return <Dashboard />;
 }

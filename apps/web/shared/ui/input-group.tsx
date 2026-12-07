@@ -19,6 +19,12 @@ import { Label } from "./label";
 export interface InputGroupProps extends InputProps {
   error?: string;
   helpText?: string;
+  /**
+   * Sizing for the CONTROL. `className` styles the outer wrapper, so without
+   * this a caller cannot set a width on the input itself and would reach for a
+   * wrapper div with the wrong semantics.
+   */
+  inputClassName?: string;
   /** Escape hatch: render a bespoke control inside the label/error frame. */
   children?: React.ReactNode;
   isPasswordValidationEnabled?: boolean;
@@ -52,6 +58,7 @@ export const InputGroup = React.forwardRef<HTMLInputElement, InputGroupProps>(
       isPasswordValidationEnabled,
       matchValue,
       className,
+      inputClassName,
       label,
       type = "text",
       id,
@@ -126,6 +133,7 @@ export const InputGroup = React.forwardRef<HTMLInputElement, InputGroupProps>(
             aria-invalid={error ? true : undefined}
             aria-describedby={describedBy}
             onChange={handleChange}
+            className={inputClassName}
             {...props}
           />
           {errorNode}
@@ -144,7 +152,7 @@ export const InputGroup = React.forwardRef<HTMLInputElement, InputGroupProps>(
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           onChange={handleChange}
-          className={cn(error && "border-destructive")}
+          className={cn(error && "border-destructive", inputClassName)}
           {...props}
         />
         {rules}

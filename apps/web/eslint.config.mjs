@@ -22,6 +22,22 @@ const eslintConfig = defineConfig([
   ...nextTs,
 
   {
+    rules: {
+      // `const { sku: _sku, ...patch } = values` is how a field is omitted
+      // before a PATCH. ignoreRestSiblings is the option for exactly that.
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrors: "none",
+          ignoreRestSiblings: true,
+        },
+      ],
+    },
+  },
+
+  {
     files: ["shared/**/*.{ts,tsx}"],
     ...upwardImports([
       {
