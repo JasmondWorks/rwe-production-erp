@@ -142,6 +142,45 @@ bundle.
 - Mutations never auto-retry.
 - Quantities are whole numbers; timestamps are UTC ISO 8601, displayed local.
 
+## Pre-commit injection scanner
+
+`.githooks/pre-commit` runs `scripts/check-injection.mjs` over every staged
+blob. Enabled by `pnpm install` (the `prepare` script points
+`core.hooksPath` at `.githooks`). **Do not disable `.githooks`.**
+
+It exists because supply-chain and editor-injection attacks append a payload to
+a build config — `postcss.config.mjs` being the usual target, since nobody
+reads it and it executes on every build.
+
+Refused anywhere: crypto-miner and wallet/RPC loaders, seed-phrase and
+environment exfiltration, obfuscated payloads (long base64/hex blobs, escape
+runs, `String.fromCharCode` chains, decode-then-execute), remote scripts piped
+to a shell, and whitespace padding used to hide code off-screen.
+
+Refused additionally inside a guarded config (`postcss.config.*`,
+`next.config.*`, `tailwind.config.*`, `eslint.config.*`, `vite.config.ts`):
+`child_process`, `eval`/`new Function`, any network call, any filesystem write.
+
+**Size rule.** The original brief said "no payload over 500 B in a config", but
+this repo's eslint configs are legitimately 1.7–2.4 KB, so a flat cap would
+block every commit. The limit applies to **growth beyond a reviewed baseline**
+in `scripts/config-baseline.json` — 500 B of appended payload is still caught,
+and a brand-new guarded config over 500 B is refused outright. When a config
+legitimately changes size, read the diff, then run `pnpm scan:baseline` and
+commit the baseline change alongside it.
+
+```bash
+pnpm scan            # scan all tracked files
+pnpm scan:baseline   # re-approve current config sizes
+node scripts/check-injection.test.mjs   # 30 adversarial tests
+```
+
+The scanner and its test suite are exempt from the content scans — they
+necessarily contain every string they search for. Both are small on purpose:
+review is what protects them. A false positive is not a reason to weaken a
+rule before reading the flagged lines; `git commit --no-verify` bypasses a
+single commit.
+
 ## Not yet built
 
 Master data, inventory/ledger, production batches, shipments, traceability and

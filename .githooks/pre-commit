@@ -1,0 +1,22 @@
+#!/usr/bin/env sh
+#
+# Pre-commit malware / injection scanner.
+#
+# Enabled by `npm run prepare` (or `pnpm install`), which points
+# core.hooksPath at .githooks. Do not disable .githooks.
+#
+# Override a single commit only after reading the flagged lines:
+#   git commit --no-verify
+
+set -e
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-commit: node not found on PATH; cannot run the injection scan." >&2
+  echo "Install Node 22+ or, if you have read the staged diff yourself," >&2
+  echo "bypass this one commit with: git commit --no-verify" >&2
+  exit 1
+fi
+
+REPO_ROOT=$(git rev-parse --show-toplevel)
+
+exec node "$REPO_ROOT/scripts/check-injection.mjs"
