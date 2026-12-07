@@ -193,3 +193,26 @@
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
 }
+
+/*
+ * Printing bag labels. The modal is a screen affordance; on paper only the
+ * labels themselves should appear, each sized to a standard adhesive label.
+ */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-label,
+  .print-label * {
+    visibility: visible;
+  }
+  .print-label {
+    break-inside: avoid;
+    border: 1px solid #000 !important;
+    background: #fff !important;
+    color: #000 !important;
+    width: 62mm;
+    min-height: 29mm;
+    padding: 3mm;
+  }
+}

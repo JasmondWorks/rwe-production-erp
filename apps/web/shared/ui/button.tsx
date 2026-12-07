@@ -57,10 +57,26 @@ export function Button({
   children,
   ...props
 }: ButtonProps) {
-  const Comp = asChild ? Slot : "button";
+  if (asChild) {
+    /**
+     * Slot requires EXACTLY ONE element child, so the spinner slot cannot be
+     * rendered alongside it — `[null, <Link/>]` throws "Slot failed to slot
+     * onto its children". asChild is for wrapping a link, which has no pending
+     * state anyway, so isLoading is not supported on this path.
+     */
+    return (
+      <Slot
+        data-slot="button"
+        className={cn(buttonVariants({ variant, size }), className)}
+        {...props}
+      >
+        {children}
+      </Slot>
+    );
+  }
 
   return (
-    <Comp
+    <button
       data-slot="button"
       className={cn(buttonVariants({ variant, size }), className)}
       disabled={disabled ?? isLoading}
@@ -69,7 +85,7 @@ export function Button({
     >
       {isLoading ? <Loader2 className="animate-spin" aria-hidden /> : null}
       {children}
-    </Comp>
+    </button>
   );
 }
 

@@ -9,7 +9,7 @@ export const ROUTES = {
   SUPPLIERS: "/suppliers",
   DISTRIBUTORS: "/distributors",
   PRODUCTS: "/products",
-  RECEIPTS: "/receipts",
+  DELIVERIES: "/deliveries",
   STOCK: "/stock",
   BATCHES: "/batches",
   SHIPMENTS: "/shipments",
