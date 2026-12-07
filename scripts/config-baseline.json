@@ -2,7 +2,7 @@
   "_comment": "Reviewed sizes of build configs, in bytes. Regenerate with: node scripts/check-injection.mjs --baseline. A diff here means a config changed size — read the diff before accepting it.",
   "configs": {
     "apps/api/eslint.config.mjs": 1759,
-    "apps/web/eslint.config.mjs": 2444,
+    "apps/web/eslint.config.mjs": 3208,
     "apps/web/next.config.ts": 1081
   }
 }

@@ -22,10 +22,10 @@ const eslintConfig = defineConfig([
   ...nextTs,
 
   {
-    files: ["src/shared/**/*.{ts,tsx}"],
+    files: ["shared/**/*.{ts,tsx}"],
     ...upwardImports([
       {
-        group: ["@/app/*", "@/widgets/*", "@/features/*", "@/entities/*"],
+        group: ["@/app/*", "@/views/*", "@/widgets/*", "@/features/*", "@/entities/*"],
         message:
           "shared/ may not import from any other layer. Keep it dependency-free.",
       },
@@ -33,37 +33,44 @@ const eslintConfig = defineConfig([
   },
 
   {
-    files: ["src/entities/**/*.{ts,tsx}"],
+    files: ["entities/**/*.{ts,tsx}"],
     ...upwardImports([
       {
-        group: ["@/app/*", "@/widgets/*", "@/features/*"],
+        group: ["@/app/*", "@/views/*", "@/widgets/*", "@/features/*"],
         message: "entities/ may only import from shared/.",
       },
     ]),
   },
 
   {
-    files: ["src/features/**/*.{ts,tsx}"],
+    files: ["features/**/*.{ts,tsx}"],
     ...upwardImports([
       {
-        group: ["@/app/*", "@/widgets/*"],
+        group: ["@/app/*", "@/views/*", "@/widgets/*"],
         message: "features/ may only import from entities/ and shared/.",
       },
     ]),
   },
 
   {
-    files: ["src/widgets/**/*.{ts,tsx}"],
+    files: ["widgets/**/*.{ts,tsx}"],
     ...upwardImports([
       {
-        group: ["@/app/*"],
-        message: "widgets/ may not import from app/.",
+        group: ["@/app/*", "@/views/*"],
+        message: "widgets/ may only import features/, entities/ and shared/.",
       },
     ]),
   },
 
   {
-    files: ["src/**/ui/**/*.{ts,tsx}"],
+    files: ["views/**/*.{ts,tsx}"],
+    ...upwardImports([
+      { group: ["@/app/*"], message: "views/ may not import from app/." },
+    ]),
+  },
+
+  {
+    files: ["**/ui/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "warn",
@@ -81,7 +88,7 @@ const eslintConfig = defineConfig([
   },
 
   {
-    files: ["src/shared/ui/**/*.{ts,tsx}"],
+    files: ["shared/ui/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -91,6 +98,25 @@ const eslintConfig = defineConfig([
               group: ["zustand", "zustand/*", "@/shared/api/*", "@/entities/*", "@/features/*"],
               message:
                 "shared/ui/ is props-only — no store reads, no API calls.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
+    // Modal is the single entry point; dialog.tsx is internal to it.
+    files: ["features/**/*.{ts,tsx}", "widgets/**/*.{ts,tsx}", "views/**/*.{ts,tsx}", "entities/**/*.{ts,tsx}", "app/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/shared/ui/dialog", "@/shared/ui/alert-dialog"],
+              message:
+                "Import Modal from @/shared/ui/modal. dialog.tsx is internal to it.",
             },
           ],
         },

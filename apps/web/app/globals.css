@@ -1,0 +1,195 @@
+/* Electronics ERP design tokens.
+   Semantic roles, not brand names — rebranding is editing the two hues and the
+   role aliases below. Nothing in a component mentions a hue. */
+
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  /* ---- shadcn semantic names, pointed at our roles ---- */
+  --color-background: var(--base);
+  --color-foreground: var(--text-1);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text-1);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--text-1);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--primary-fg);
+  --color-secondary: var(--card-fill);
+  --color-secondary-foreground: var(--text-2);
+  --color-muted: var(--card-fill);
+  --color-muted-foreground: var(--text-3);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--primary-fg);
+  --color-destructive: var(--coral);
+  --color-destructive-foreground: #ffffff;
+  --color-border: var(--card-line);
+  --color-input: var(--card-line);
+  --color-ring: var(--accent-border);
+
+  /* ---- our own roles as first-class utilities ---- */
+  --color-base: var(--base);
+  --color-surface: var(--surface);
+  --color-sidebar-bg: var(--sidebar-bg);
+  --color-topbar-bg: var(--topbar-bg);
+  --color-card-fill: var(--card-fill);
+  --color-card-hover: var(--card-hover);
+  --color-card-raised: var(--card-raised);
+  --color-card-line: var(--card-line);
+  --color-card-line-strong: var(--card-line-strong);
+  --color-accent-tint: var(--accent-tint);
+  --color-accent-border: var(--accent-border);
+  --color-info: var(--info);
+  --color-info-tint: var(--info-tint);
+  --color-info-border: var(--info-border);
+  --color-coral: var(--coral);
+  --color-coral-soft: var(--coral-soft);
+  --color-coral-border: var(--coral-border);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-amber-border: var(--amber-border);
+  --color-text-1: var(--text-1);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+
+  --font-sans: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-mono-geist), ui-monospace, SFMono-Regular, Menlo,
+    monospace;
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: calc(var(--radius-lg) + 4px);
+  --radius-2xl: calc(var(--radius-lg) + 8px);
+
+  --container-site: 1200px;
+
+  /* ---- type scale ---- */
+  --text-display: 60px;
+  --text-display--line-height: 1.04;
+  --text-display--letter-spacing: -0.03em;
+  --text-display--font-weight: 800;
+  --text-h2: 42px;
+  --text-h2--line-height: 1.1;
+  --text-h2--letter-spacing: -0.025em;
+  --text-h2--font-weight: 800;
+  --text-h3: 28px;
+  --text-h3--line-height: 1.2;
+  --text-h3--font-weight: 800;
+  --text-card-title: 20px;
+  --text-card-title--line-height: 1.3;
+  --text-lead: 19px;
+  --text-lead--line-height: 1.6;
+  --text-body: 16px;
+  --text-body--line-height: 1.6;
+  --text-body-sm: 15px;
+  --text-caption: 13.5px;
+}
+
+/* ---- DARK (default) ---- */
+:root,
+.dark {
+  color-scheme: dark;
+
+  /* EDIT: the two brand hues */
+  --brand-1: #1fd97a;
+  --brand-2: #38bdf8;
+
+  --base: #0b1620;
+  --surface: #0f1d29;
+  --sidebar-bg: #091219;
+  --topbar-bg: #091219;
+
+  --card-line: rgba(255, 255, 255, 0.14);
+  --card-line-strong: rgba(255, 255, 255, 0.3);
+  --card-fill: rgba(255, 255, 255, 0.035);
+  --card-hover: rgba(255, 255, 255, 0.07);
+  --card-raised: rgba(255, 255, 255, 0.055);
+
+  /* EDIT: role aliases */
+  --accent: var(--brand-1);
+  --accent-tint: rgba(31, 217, 122, 0.14);
+  --accent-border: rgba(31, 217, 122, 0.38);
+  --info: var(--brand-2);
+  --info-tint: rgba(56, 189, 248, 0.14);
+  --info-border: rgba(56, 189, 248, 0.38);
+
+  --coral: #ff6857;
+  --coral-soft: rgba(255, 104, 87, 0.16);
+  --coral-border: rgba(255, 104, 87, 0.38);
+
+  /* Stock health and scrap warnings need a third signal colour. */
+  --amber: #f5b945;
+  --amber-soft: rgba(245, 185, 69, 0.16);
+  --amber-border: rgba(245, 185, 69, 0.38);
+
+  --text-1: #ffffff;
+  --text-2: rgba(255, 255, 255, 0.68);
+  --text-3: rgba(255, 255, 255, 0.44);
+
+  --primary-fg: #06231a;
+
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+}
+
+/* ---- LIGHT (opaque slate, not alpha) ---- */
+.light {
+  color-scheme: light;
+
+  --base: #f8fafc;
+  --surface: #ffffff;
+  --sidebar-bg: #ffffff;
+  --topbar-bg: #ffffff;
+
+  --card-line: #e2e8f0;
+  --card-line-strong: #cbd5e1;
+  --card-fill: #f1f5f9;
+  --card-hover: #e2e8f0;
+  --card-raised: #ffffff;
+
+  --accent: #047857;
+  --accent-tint: rgba(4, 120, 87, 0.1);
+  --accent-border: rgba(4, 120, 87, 0.3);
+  --info: #0284c7;
+  --info-tint: rgba(2, 132, 199, 0.1);
+  --info-border: rgba(2, 132, 199, 0.3);
+
+  --coral: #e11d48;
+  --coral-soft: rgba(225, 29, 72, 0.1);
+  --coral-border: rgba(225, 29, 72, 0.3);
+
+  --amber: #b45309;
+  --amber-soft: rgba(180, 83, 9, 0.1);
+  --amber-border: rgba(180, 83, 9, 0.3);
+
+  --text-1: #0f172a;
+  --text-2: #475569;
+  --text-3: #64748b;
+
+  --primary-fg: #ffffff;
+
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+}
+
+/* Quantities are the point of this product, so digits line up down a column. */
+@utility numeric {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}

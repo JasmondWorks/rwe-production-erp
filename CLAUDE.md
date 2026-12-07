@@ -88,33 +88,111 @@ module's repository.** ESLint enforces all four boundaries.
   Prisma 8 replaces `PrismaClient`/`$transaction` and does not match the spec's
   code.
 
-## apps/web — Feature-Sliced Design
+## apps/web — Jasmond Feature-Sliced Design
+
+The seven `jasmond-*` skills are the architecture source of truth. Read the one
+matching your task before creating any file.
 
 ```
-app/ → widgets/ → features/ → entities/ → shared/
+app/ → views/ → widgets/ → features/ → entities/ → shared/
 ```
 
-**Never import upward**; ESLint enforces it. A feature importing another feature
-is a violation — extract the shared part down into `entities/` or `shared/`.
-The spec sketches a flatter `features/components/lib` layout; FSD is a
-deliberate, agreed deviation that keeps the same separation with enforcement.
+**Never import upward**; ESLint enforces every boundary. A feature importing
+another feature is a violation — extract the shared part down into `entities/`
+or `shared/`.
 
-- Every component is a Server Component by default. `'use client'` goes at the
-  exact interactivity boundary — never on a page or layout to satisfy a form.
-- **Server-only code must not be re-exported from a barrel client code imports.**
-  `entities/user/server.ts` is separate from `entities/user/index.ts` for
-  exactly this reason, and server modules carry `import 'server-only'`.
-- The current user is owned by **React Query** (`useAuth`, key `['auth','me']`).
-  There is no Zustand store for the user — one source of truth, no drift.
-- `src/proxy.ts` (Next 16's renamed middleware; the spec calls it
-  `middleware.ts`) reads cookies only. It can see *whether* `erp_session`
-  exists, nothing more — role and `mustChangePassword` gating happens in the
-  `(app)` layout via `requireUser`/`requireRole`, and the API enforces both
-  regardless.
-- `cacheComponents` and `partialPrefetching` are **off** on purpose: with them
-  on, a `redirect()` from a Server Component answers with a 200 shell plus a
-  client-side redirect rather than a server 307. An auth gate needs the 307.
-- Any client-readable value about roles is a **UI hint only**.
+There is **no `src/`** — `@/*` maps to the app root. `middleware.ts` sits at the
+app root, not inside `app/`.
+
+### The three single entry points
+
+- **`shared/ui/input.tsx`** is THE polymorphic input; it switches on `type`.
+  There is no `SelectField`/`CheckboxField`/`TextareaField` — adding a control
+  means adding a **branch here**, not a sibling component.
+- **`shared/ui/input-group.tsx`** is the only thing a feature imports for a
+  form field. It owns label, `error`, `helpText` and the password checklist.
+  Never hand-roll `Label` + control + error paragraph.
+- **`shared/ui/modal.tsx`** is THE modal (default export). `dialog.tsx` is
+  internal to it, and ESLint blocks importing it from any other layer.
+  `ConfirmationModal` already exists — a second "are you sure?" is a duplicate.
+
+Typography comes from `shared/ui/typography.tsx` (`H1`–`H6`, `P`, `Lead`,
+`Muted`). A raw `<h1>`/`<p>` in a feature means the next type-scale change
+misses it.
+
+### Data layer
+
+```
+shared/lib/api-client.ts   "use server" — the ONLY HTTP caller
+  → entities/<noun>/api/<noun>.actions.ts   "use server" + withSafeAction
+  → shared/api/server-action-hooks.ts | createResourceHooks
+  → entities/<noun>/model/use<Noun>.ts      the only thing components import
+```
+
+A component never calls `apiClient`, a Server Action, `axios` or `fetch` — it
+calls a hook. Hooks return functions and flags, not mutation objects.
+
+Types are hand-written interfaces; **Zod is for form validation, not for
+parsing responses**. `shared/api/types.ts` owns the envelopes, which are the
+ERP API's documented `{data, meta}` / `{error:{code,message,details,requestId}}`
+rather than the reference project's `ApiResponse`.
+
+### Tokens
+
+Semantic roles in `app/globals.css`, mapped through `@theme inline`. The
+palette is **dark-first**: `:root`/`.dark` carry dark values and `.light`
+overrides. Never hardcode a colour, and never reach for a stock Tailwind
+palette class — add a token and use its utility. No shadows; depth is
+`--card-fill` + `--card-line`.
+
+### State ownership
+
+| Concern | Owner |
+|---|---|
+| Initial page data, no post-load interaction | Server Component `await` |
+| Server data with filter/pagination/polling | React Query via a data-layer hook |
+| Page, filters, search, active tab | URL via `nuqs` |
+| Identity | `useAuth()` |
+| Cross-component client state | Zustand, one store per domain |
+| Modal open/close, wizard step | `useState` |
+
+### Deviations from the skills, and why
+
+1. **Auth is one cookie, not two.** `jasmond-auth` has the Next server write
+   `accessToken` + `refreshToken`. This backend issues its own httpOnly
+   `erp_session` (12h, no refresh token — D-08), so `apiClient` forwards that
+   cookie rather than writing any, and there is no `/api/refresh`. The house
+   *shape* is intact: one HTTP caller, Server Actions, `AuthProvider`,
+   middleware gating.
+2. **Identity comes from `GET /auth/me`, not a decoded token.** `erp_session`
+   carries only `sub` and a token version; role and `mustChangePassword` are
+   read from the database every request by design (FR-AUTH-11), which is what
+   makes a deactivation take effect immediately. The read lives in
+   `shared/auth/session.ts` so `shared/` stays dependency-free —
+   `entities/user` owns user *management*, a separate concern.
+3. **`AuthProvider` is seeded from the server** via `initialUser` from the root
+   layout. Gating all children on a client-side bootstrap renders a loader on
+   the server and makes every page client-only, which breaks the server-first
+   rule.
+4. **Middleware gates on cookie presence only.** It cannot decode `erp_session`
+   for claims, so role and password-change gating happen in the `(in-app)`
+   layout, which can `await` the session. The API authorises every request
+   regardless.
+5. **`middleware.ts`, not `proxy.ts`.** Next 16 renamed it and warns on build;
+   the skill specifies `middleware.ts`, so that name stays.
+
+### The verification gate
+
+Run all four — `build` catches what `tsc` cannot (prerender failures, missing
+`<Suspense>` boundaries):
+
+```bash
+pnpm typecheck && pnpm lint && pnpm build && pnpm test
+```
+
+Primitives carry a colocated `*.test.tsx` and `*.stories.tsx`. Stories are
+type-checked now and become browser tests once `@storybook/addon-vitest` is
+wired.
 
 ## Shared contracts
 
