@@ -37,11 +37,11 @@ export function useLogin() {
 
       router.replace(toSafeRedirect(searchParams.get("next"), ROUTES.DASHBOARD));
       router.refresh();
-    } catch {
+    } catch (error) {
       // Server-side field errors go onto the field, not only into a toast —
       // a toast disappears and the user cannot see what to fix.
       form.setError("root", {
-        message: mutation.error?.message ?? "Could not sign you in.",
+        message: error instanceof Error ? error.message : "Could not sign you in.",
       });
     }
   };

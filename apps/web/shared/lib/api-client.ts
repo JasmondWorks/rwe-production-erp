@@ -33,7 +33,9 @@ import type { ApiErrorBody } from "@/shared/api/types";
  *
  * 2. This backend issues ONE httpOnly session cookie itself (`erp_session`,
  *    12h, no refresh token — D-08), so there is no token to pluck from a
- *    response, no cookie to write, and no refresh state machine.
+ *    JSON response and no refresh state machine — but because auth mutations
+ *    run inside Next.js Server Actions, any `Set-Cookie` header returned by the
+ *    API must be forwarded to the browser via `cookies().set(...)`.
  */
 
 /**
@@ -109,6 +111,82 @@ function buildQuery(params?: ApiClientOptions["params"]): string {
   return query ? `?${query}` : "";
 }
 
+function parseSetCookie(raw: string): {
+  name: string;
+  value: string;
+  options: Parameters<Awaited<ReturnType<typeof cookies>>["set"]>[2];
+} | null {
+  const parts = raw.split(";").map((part) => part.trim());
+  const [nameValue, ...attrs] = parts;
+  if (!nameValue) return null;
+
+  const eqIndex = nameValue.indexOf("=");
+  if (eqIndex <= 0) return null;
+
+  const name = nameValue.slice(0, eqIndex);
+  const rawValue = nameValue.slice(eqIndex + 1);
+  let value = rawValue;
+  try {
+    value = decodeURIComponent(rawValue);
+  } catch {
+    // Keep raw value if not valid percent-encoding.
+  }
+
+  const options: NonNullable<Parameters<Awaited<ReturnType<typeof cookies>>["set"]>[2]> = {};
+
+  for (const attr of attrs) {
+    const attrEq = attr.indexOf("=");
+    const key = (attrEq === -1 ? attr : attr.slice(0, attrEq)).toLowerCase();
+    const val = attrEq === -1 ? "" : attr.slice(attrEq + 1);
+
+    switch (key) {
+      case "path":
+        options.path = val;
+        break;
+      case "domain":
+        options.domain = val;
+        break;
+      case "max-age": {
+        const seconds = Number(val);
+        if (!Number.isNaN(seconds)) options.maxAge = seconds;
+        break;
+      }
+      case "expires": {
+        const date = new Date(val);
+        if (!Number.isNaN(date.getTime())) options.expires = date;
+        break;
+      }
+      case "httponly":
+        options.httpOnly = true;
+        break;
+      case "secure":
+        options.secure = true;
+        break;
+      case "samesite": {
+        const lower = val.toLowerCase();
+        if (lower === "lax" || lower === "strict" || lower === "none") {
+          options.sameSite = lower;
+        }
+        break;
+      }
+    }
+  }
+
+  return { name, value, options };
+}
+
+async function forwardSetCookies(headers: Headers): Promise<void> {
+  const setCookies = headers.getSetCookie?.() ?? [];
+  if (setCookies.length === 0) return;
+
+  const cookieStore = await cookies();
+  for (const raw of setCookies) {
+    const parsed = parseSetCookie(raw);
+    if (!parsed) continue;
+    cookieStore.set(parsed.name, parsed.value, parsed.options);
+  }
+}
+
 export async function apiClient<T>(
   endpoint: string,
   options: ApiClientOptions = {},
@@ -164,6 +242,8 @@ export async function apiClient<T>(
   } finally {
     clearTimeout(timeout);
   }
+
+  await forwardSetCookies(response.headers);
 
   if (response.status === 204) return undefined as T;
 

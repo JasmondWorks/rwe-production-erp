@@ -1,4 +1,4 @@
-import rateLimit, { type Options } from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator, type Options } from 'express-rate-limit';
 
 import { isTest } from '../../config/env.js';
 
@@ -29,7 +29,8 @@ export const loginRateLimit = rateLimit({
   keyGenerator: (req) => {
     const body = req.body as { email?: unknown } | undefined;
     const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
-    return `${req.ip ?? 'unknown'}|${email}`;
+    const ip = req.ip ? ipKeyGenerator(req.ip) : 'unknown';
+    return `${ip}|${email}`;
   },
 });
 
