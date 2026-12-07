@@ -4,14 +4,11 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-
-import { PageLoader } from "@/shared/ui/loader";
 
 import { endSessionAction, getSessionAction } from "./session";
 import type { Role, SessionUser } from "./types";
@@ -19,14 +16,23 @@ import type { Role, SessionUser } from "./types";
 /**
  * One auth context, project-wide. Never a second.
  *
- * House deviation (CLAUDE.md): identity comes from `GET /auth/me` rather than a
- * decoded access token, because this backend's session cookie carries only
- * `sub` and a token version — role and mustChangePassword are read from the
- * database on every request by design (FR-AUTH-11), which is what makes a
- * deactivation take effect immediately.
+ * Three deviations from jasmond-auth, all documented in CLAUDE.md:
  *
- * The read lives in shared/auth/session.ts so this layer stays
- * dependency-free; entities/user owns user MANAGEMENT, a separate concern.
+ * 1. Identity comes from `GET /auth/me`, not a decoded access token — this
+ *    backend's session cookie carries only `sub` and a token version. Role and
+ *    mustChangePassword are read from the database every request by design
+ *    (FR-AUTH-11), which is what makes a deactivation take effect immediately.
+ *
+ * 2. The read lives in `shared/auth/session.ts` so this layer stays
+ *    dependency-free; `entities/user` owns user MANAGEMENT, a separate concern.
+ *
+ * 3. **There is no loading gate and no client-side bootstrap.** The reference
+ *    project resolves identity on the client via `/api/session`, so it must
+ *    render a PageLoader until that settles. Here the root layout resolves the
+ *    session on the SERVER and passes it in, so identity is already known at
+ *    first paint — for a signed-in user and for a guest alike. Gating on a
+ *    client bootstrap made the server render a spinner and turned every page,
+ *    including `/login`, into a client-only blank.
  */
 
 interface AuthContextValue {
@@ -34,9 +40,9 @@ interface AuthContextValue {
   role: Role | null;
   isAuthenticated: boolean;
   mustChangePassword: boolean;
-  isLoading: boolean;
   /** Seeds identity after login so the shell renders without a reload. */
   setUser: (user: SessionUser | null) => void;
+  /** Re-reads the session — needed after a password change releases the gate. */
   refresh: () => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -45,11 +51,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({
   children,
-  /**
-   * Resolved on the server by the root layout. Seeding it here is what keeps
-   * the server-first rule intact: without it this provider would render a
-   * loader on the server and every page below it would be client-only.
-   */
+  /** Resolved on the server by the root layout. */
   initialUser = null,
 }: {
   children: ReactNode;
@@ -57,30 +59,9 @@ export function AuthProvider({
 }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState<SessionUser | null>(initialUser);
-  // Already known from the server, so there is nothing to wait for.
-  const [isLoading, setIsLoading] = useState(initialUser === null);
-
-  useEffect(() => {
-    // Seeded from the server — no bootstrap needed.
-    if (initialUser !== null) return;
-
-    // React 19 Strict Mode double-invokes effects; without this the second run
-    // clobbers the first.
-    const controller = new AbortController();
-
-    void (async () => {
-      const resolved = await getSessionAction();
-      if (controller.signal.aborted) return;
-      setUser(resolved);
-      setIsLoading(false);
-    })();
-
-    return () => controller.abort();
-  }, [initialUser]);
 
   const refresh = useCallback(async () => {
-    const resolved = await getSessionAction();
-    setUser(resolved);
+    setUser(await getSessionAction());
   }, []);
 
   const logout = useCallback(async () => {
@@ -91,34 +72,20 @@ export function AuthProvider({
     queryClient.clear();
   }, [queryClient]);
 
-  // An unauthenticated visitor must still see the login page, not a spinner.
-  const isPublicShell = user === null && !isLoading;
-
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
       role: user?.role ?? null,
       isAuthenticated: Boolean(user),
       mustChangePassword: user?.mustChangePassword ?? false,
-      isLoading,
       setUser,
       refresh,
       logout,
     }),
-    [user, isLoading, refresh, logout],
+    [user, refresh, logout],
   );
 
-  return (
-    <AuthContext.Provider value={value}>
-      {/*
-        The gate applies only when identity must be resolved on the client — a
-        signed-out visitor, or a session that began after first paint. When the
-        server seeded a user there is nothing to wait for, so children render
-        on the server as the architecture requires.
-      */}
-      {isLoading && !isPublicShell ? <PageLoader /> : children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {

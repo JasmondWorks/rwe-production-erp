@@ -215,6 +215,22 @@ Primitives carry a colocated `*.test.tsx` and `*.stories.tsx`. Stories are
 type-checked now and become browser tests once `@storybook/addon-vitest` is
 wired.
 
+### `/design` — the component reference
+
+`views/DesignSystem.tsx`, served at `/design`. Renders every token, every
+`Input` `type` branch, all four `InputGroup` render paths, Modal and
+`ConfirmationModal`, the Table in its loading/empty/error states, and the type
+scale. Public in development, `notFound()` in production.
+
+Use it when adding a component: if the thing you need is already on that page,
+build on it instead of writing a sibling. Tokens fail silently, so after adding
+one, confirm its utility appears here rather than assuming.
+
+**Do not add an `index.ts` to `shared/ui/Modal/`.** On a case-insensitive
+filesystem the specifier `@/shared/ui/Modal` is ambiguous with
+`@/shared/ui/modal` and TypeScript resolves it to `modal.tsx`. Import
+`@/shared/ui/Modal/Modals/ConfirmationModal` directly.
+
 ## Shared contracts
 
 `apps/api/src/contracts.ts` re-exports the API's Zod DTOs, and `apps/api`
