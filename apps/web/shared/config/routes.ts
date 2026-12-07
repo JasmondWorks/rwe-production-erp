@@ -4,6 +4,8 @@ export const ROUTES = {
 
   DASHBOARD: "/",
   COMPONENTS: "/components",
+  CATEGORIES: "/categories",
+  MANUFACTURERS: "/manufacturers",
   SUPPLIERS: "/suppliers",
   DISTRIBUTORS: "/distributors",
   PRODUCTS: "/products",

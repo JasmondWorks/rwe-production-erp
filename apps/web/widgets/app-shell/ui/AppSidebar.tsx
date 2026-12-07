@@ -15,6 +15,8 @@ interface NavItem {
 const NAV_ITEMS: readonly NavItem[] = [
   { href: ROUTES.DASHBOARD, label: "Dashboard" },
   { href: ROUTES.COMPONENTS, label: "Components" },
+  { href: ROUTES.CATEGORIES, label: "Categories" },
+  { href: ROUTES.MANUFACTURERS, label: "Manufacturers" },
   { href: ROUTES.STOCK, label: "Stock" },
   { href: ROUTES.RECEIPTS, label: "Receipts" },
   { href: ROUTES.BATCHES, label: "Batches" },
