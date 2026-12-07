@@ -132,6 +132,27 @@ shared/lib/api-client.ts   "use server" — the ONLY HTTP caller
 A component never calls `apiClient`, a Server Action, `axios` or `fetch` — it
 calls a hook. Hooks return functions and flags, not mutation objects.
 
+**`api-client.ts` is `import "server-only"`, not `"use server"`** — a
+deliberate deviation from `jasmond-api-layer`, found by a security review.
+`"use server"` makes every export in a module a browser-callable RPC endpoint;
+on a function whose job is "authenticated request to any path with any
+headers" that is a generic authenticated proxy, and this client forges the
+`origin` header the API's CSRF check validates. `server-only` enforces the
+skill's own rule ("only Server Actions call it") at build time and costs
+nothing, since both callers are already `"use server"` modules.
+
+The exposed action surface is therefore exactly two modules:
+`entities/user/api/user.actions.ts` and `shared/auth/session.ts`. Keep it that
+way — check with:
+
+```bash
+grep -rl 'use server' entities features shared app | xargs -I{} sh -c 'head -1 {} | grep -q "use server" && echo {}'
+```
+
+`apiClient` also validates `endpoint` against `/^\/[A-Za-z0-9/_-]*$/` and
+allowlists caller headers, so `cookie`, `origin`, `authorization` and `host`
+stay owned by the function rather than by its caller.
+
 Types are hand-written interfaces; **Zod is for form validation, not for
 parsing responses**. `shared/api/types.ts` owns the envelopes, which are the
 ERP API's documented `{data, meta}` / `{error:{code,message,details,requestId}}`

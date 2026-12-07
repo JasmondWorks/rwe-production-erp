@@ -1,4 +1,5 @@
-"use server";
+// NOT "use server". See the note below — this is deliberate and load-bearing.
+import "server-only";
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -10,13 +11,70 @@ import type { ApiErrorBody } from "@/shared/api/types";
  * The ONLY place HTTP happens. Never a second client, never a bare fetch
  * elsewhere. Need different behaviour? Add an option here.
  *
- * Deviation from the house apiClient, documented in CLAUDE.md: this project's
- * backend issues ONE httpOnly session cookie itself (`erp_session`, 12h, no
- * refresh token — System Design D-08), so there is no token to pluck out of a
- * response, no cookie for this client to write, and no refresh state machine.
- * What remains is the part that matters: one caller, cookie forwarding so
- * Server Actions authenticate, and one normalised error shape.
+ * Two deviations from the house apiClient, both documented in CLAUDE.md:
+ *
+ * 1. `import "server-only"` instead of `"use server"`.
+ *
+ *    `"use server"` marks every exported function in a module as a Server
+ *    Action, i.e. an RPC endpoint reachable from the browser with arbitrary
+ *    arguments. For a function whose whole job is "make an authenticated
+ *    request to any path with any headers" that is a generic authenticated
+ *    proxy: the caller picks the endpoint, the session cookie is attached
+ *    automatically, and `skipAuth`/`noRedirect` are theirs to set.
+ *
+ *    Worse here specifically — this client sets `origin: WEB_ORIGIN` on
+ *    mutations, which is exactly the header the API's CSRF check validates. An
+ *    exposed forger undermines the control it exists to satisfy.
+ *
+ *    The skill's own rule is "only Server Actions call it; components call
+ *    hooks, hooks call actions". `server-only` enforces that at build time and
+ *    costs nothing: both callers are already `"use server"` modules, and a
+ *    client-side import now fails the build instead of shipping.
+ *
+ * 2. This backend issues ONE httpOnly session cookie itself (`erp_session`,
+ *    12h, no refresh token — D-08), so there is no token to pluck from a
+ *    response, no cookie to write, and no refresh state machine.
  */
+
+/**
+ * Endpoints are built by our own action modules, never by user input — but this
+ * is cheap defence in depth against a path that ever becomes caller-influenced.
+ * Rejects traversal and anything that could smuggle a query, fragment or
+ * userinfo segment past the base URL.
+ */
+const SAFE_ENDPOINT = /^\/[A-Za-z0-9/_-]*$/;
+
+function assertSafeEndpoint(endpoint: string): void {
+  if (!SAFE_ENDPOINT.test(endpoint) || endpoint.includes("..")) {
+    throw new ApiError({
+      message: `Refusing to request unsafe endpoint: ${endpoint}`,
+      code: "INTERNAL_ERROR",
+    });
+  }
+}
+
+/**
+ * Headers a caller may set. Everything else — Authorization, cookie, origin,
+ * host — is owned by this function, so no caller can override the identity or
+ * the CSRF header a request travels with.
+ */
+const ALLOWED_HEADERS = new Set(["accept", "accept-language", "x-request-id"]);
+
+function pickAllowedHeaders(headers: HeadersInit | undefined): Record<string, string> {
+  if (!headers) return {};
+  const entries =
+    headers instanceof Headers
+      ? [...headers.entries()]
+      : Array.isArray(headers)
+        ? headers
+        : Object.entries(headers);
+
+  return Object.fromEntries(
+    entries
+      .map(([key, value]) => [key.toLowerCase(), value] as const)
+      .filter(([key]) => ALLOWED_HEADERS.has(key)),
+  );
+}
 
 const SESSION_COOKIE = "erp_session";
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -27,9 +85,11 @@ function baseUrl(): string {
   return process.env.API_INTERNAL_URL ?? "http://localhost:4000";
 }
 
-export interface ApiClientOptions extends Omit<RequestInit, "body"> {
+export interface ApiClientOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
+  /** Only the headers in ALLOWED_HEADERS are honoured. */
+  headers?: HeadersInit;
   /** Serialised with URLSearchParams; undefined/null entries are dropped. */
   params?: Record<string, string | number | boolean | undefined | null>;
   /** "A 401 is a valid answer here" — bootstrap reads, explicit handlers. */
@@ -53,13 +113,18 @@ export async function apiClient<T>(
   endpoint: string,
   options: ApiClientOptions = {},
 ): Promise<T> {
-  const { method = "GET", body, params, noRedirect, skipAuth, headers, ...rest } = options;
+  // `rest` is deliberately NOT spread into fetch: it would let a caller set
+  // redirect/credentials/mode/signal and change the request's security
+  // properties. Anything genuinely needed gets an explicit option here.
+  const { method = "GET", body, params, noRedirect, skipAuth, headers } = options;
+
+  assertSafeEndpoint(endpoint);
 
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
 
   const requestHeaders: Record<string, string> = {
+    ...pickAllowedHeaders(headers),
     ...(isFormData ? {} : { "Content-Type": "application/json" }),
-    ...(headers as Record<string, string> | undefined),
   };
 
   if (!skipAuth) {
@@ -80,7 +145,6 @@ export async function apiClient<T>(
   let response: Response;
   try {
     response = await fetch(`${baseUrl()}/api/v1${endpoint}${buildQuery(params)}`, {
-      ...rest,
       method,
       headers: requestHeaders,
       body: isFormData ? (body as FormData) : body === undefined ? undefined : JSON.stringify(body),
