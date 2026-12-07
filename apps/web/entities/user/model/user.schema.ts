@@ -10,7 +10,7 @@ export {
   updateUserBody as updateUserSchema,
   listUsersQuery,
   roleEnum,
-} from "@erp/api/contracts";
+} from "@erp/contracts";
 
 export type {
   LoginBody as LoginValues,
@@ -18,4 +18,4 @@ export type {
   CreateUserBody as CreateUserValues,
   UpdateUserBody as UpdateUserValues,
   ListUsersQuery,
-} from "@erp/api/contracts";
+} from "@erp/contracts";

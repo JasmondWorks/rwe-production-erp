@@ -8,7 +8,7 @@ import type {
   ListManufacturersQuery,
   ManufacturerResponse,
   UpdateManufacturerBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/manufacturers/dtos/index';
 import { manufacturersRepository } from './manufacturers.repository.js';
 
 type ManufacturerWithCount = Manufacturer & { _count: { componentBatches: number } };

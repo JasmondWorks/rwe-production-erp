@@ -25,7 +25,7 @@ import type {
   StartProductionBody,
   SubBatchResponse,
   SwapSourcesBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/production/dtos/index';
 import {
   productionRepository,
   type ProductionRow,

@@ -3,7 +3,7 @@ import type { RequestHandler } from 'express';
 import { created, ok } from '../../shared/http/respond.js';
 
 import { deliveriesService } from './deliveries.service.js';
-import type { CreateDeliveryBody, ListDeliveriesQuery } from './dtos/index.js';
+import type { CreateDeliveryBody, ListDeliveriesQuery } from '@erp/contracts/modules/deliveries/dtos/index';
 
 export const deliveriesController = {
   list: (async (req, res) => {

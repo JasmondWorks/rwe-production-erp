@@ -6,7 +6,7 @@ import type {
   CreateShipmentBody,
   FinishedStockQuery,
   ListShipmentsQuery,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/shipments/dtos/index';
 import { shipmentsService } from './shipments.service.js';
 
 export const shipmentsController = {

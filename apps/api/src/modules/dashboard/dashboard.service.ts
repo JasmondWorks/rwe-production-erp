@@ -1,5 +1,5 @@
 import { dashboardRepository } from './dashboard.repository.js';
-import type { DashboardResponse } from './dtos/index.js';
+import type { DashboardResponse } from '@erp/contracts/modules/dashboard/dtos/index';
 
 const LOW_STOCK_LIMIT = 10;
 const ACTIVE_RUN_LIMIT = 5;

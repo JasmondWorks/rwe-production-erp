@@ -6,7 +6,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.contracts.json",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
@@ -17,7 +17,6 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
-    "build:contracts": "tsc -p tsconfig.contracts.json",
     "test:unit": "vitest run tests/unit",
     "db:seed:demo": "tsx prisma/seed-demo.ts"
   },
@@ -25,6 +24,7 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@erp/contracts": "workspace:*",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "argon2": "^0.45.2",
@@ -59,10 +59,6 @@
     "vitest": "^5.1.2"
   },
   "exports": {
-    ".": "./src/app.ts",
-    "./contracts": {
-      "types": "./dist/contracts/contracts.d.ts",
-      "default": "./dist/contracts/contracts.js"
-    }
+    ".": "./src/app.ts"
   }
 }

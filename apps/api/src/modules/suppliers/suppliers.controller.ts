@@ -6,7 +6,7 @@ import type {
   CreateSupplierBody,
   ListPartiesQuery,
   UpdateSupplierBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/suppliers/dtos/index';
 import { suppliersService } from './suppliers.service.js';
 
 export const suppliersController = {

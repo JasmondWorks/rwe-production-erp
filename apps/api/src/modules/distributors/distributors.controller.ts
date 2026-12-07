@@ -6,7 +6,7 @@ import type {
   CreateDistributorBody,
   ListPartiesQuery,
   UpdateDistributorBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/distributors/dtos/index';
 import { distributorsService } from './distributors.service.js';
 
 export const distributorsController = {

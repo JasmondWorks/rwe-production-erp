@@ -3,7 +3,7 @@
 import { apiClient } from "@/shared/lib/api-client";
 import { withSafeAction } from "@/shared/lib/safe-action";
 import type { ApiResponse } from "@/shared/api/types";
-import type { DashboardResponse } from "@erp/api/contracts";
+import type { DashboardResponse } from "@erp/contracts";
 
 export async function getDashboardAction() {
   return withSafeAction(async () => {

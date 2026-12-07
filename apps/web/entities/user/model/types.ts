@@ -1,4 +1,4 @@
-import type { Role, UserResponse } from "@erp/api/contracts";
+import type { Role, UserResponse } from "@erp/contracts";
 
 /**
  * What the entity IS. Hand-written against the API's contract types, which the

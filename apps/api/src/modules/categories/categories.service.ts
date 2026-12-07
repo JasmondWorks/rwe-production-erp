@@ -9,7 +9,7 @@ import type {
   CreateCategoryBody,
   ListCategoriesQuery,
   UpdateCategoryBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/categories/dtos/index';
 
 type CategoryWithCount = Category & { _count: { components: number } };
 

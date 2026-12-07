@@ -15,7 +15,7 @@ import type {
   ComponentBatchInput,
   ComponentBatchResponse,
   ListComponentBatchesQuery,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/component-batches/dtos/index';
 
 function toBatchResponse(row: BatchRow): ComponentBatchResponse {
   return {

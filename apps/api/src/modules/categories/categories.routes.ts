@@ -4,11 +4,11 @@ import { validate } from '../../shared/http/validate.js';
 import { authenticate } from '../../shared/middleware/authenticate.js';
 import { authorize } from '../../shared/middleware/authorize.js';
 import { passwordGate } from '../../shared/middleware/password-gate.js';
-import { PERMISSIONS } from '../../shared/permissions.js';
-import { idParam } from '../../shared/schemas.js';
+import { PERMISSIONS } from '@erp/contracts/shared/permissions';
+import { idParam } from '@erp/contracts/shared/schemas';
 
 import { categoriesController } from './categories.controller.js';
-import { createCategoryBody, listCategoriesQuery, updateCategoryBody } from './dtos/index.js';
+import { createCategoryBody, listCategoriesQuery, updateCategoryBody } from '@erp/contracts/modules/categories/dtos/index';
 
 export const categoriesRoutes = Router();
 

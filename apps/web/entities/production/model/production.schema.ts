@@ -4,7 +4,7 @@ export {
   closeSubBatchBody as closeSubBatchSchema,
   swapSourcesBody as swapSourcesSchema,
   listProductionQuery,
-} from "@erp/api/contracts";
+} from "@erp/contracts";
 
 export type {
   StartProductionBody as StartProductionValues,
@@ -14,4 +14,4 @@ export type {
   ProductionDetailResponse as ProductionRunDetail,
   SubBatchResponse as SubBatch,
   SourceView,
-} from "@erp/api/contracts";
+} from "@erp/contracts";

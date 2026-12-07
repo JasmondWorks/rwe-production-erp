@@ -4,7 +4,7 @@ import { noContent, ok } from '../../shared/http/respond.js';
 import { clearSessionCookie, setSessionCookie } from '../../shared/http/session-cookie.js';
 
 import { authService } from './auth.service.js';
-import type { ChangePasswordBody, LoginBody } from './dtos/index.js';
+import type { ChangePasswordBody, LoginBody } from '@erp/contracts/modules/auth/dtos/index';
 
 export const authController = {
   login: (async (req, res) => {

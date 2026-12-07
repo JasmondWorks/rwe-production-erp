@@ -1,6 +1,6 @@
 import type { User } from '@prisma/client';
 
-import type { UserResponse } from './dtos/index.js';
+import type { UserResponse } from '@erp/contracts/modules/auth/dtos/index';
 
 /** Explicit mapping — the password hash must never reach a response. */
 export function toUserResponse(user: User): UserResponse {

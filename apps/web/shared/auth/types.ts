@@ -1,4 +1,4 @@
-import type { Role, UserResponse } from "@erp/api/contracts";
+import type { Role, UserResponse } from "@erp/contracts";
 
 /**
  * The session identity. Sourced from the API's own contract types so both

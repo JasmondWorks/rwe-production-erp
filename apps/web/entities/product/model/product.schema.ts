@@ -3,7 +3,7 @@ export {
   updateProductBody as updateProductSchema,
   putBomBody as putBomSchema,
   listProductsQuery,
-} from "@erp/api/contracts";
+} from "@erp/contracts";
 
 export type {
   CreateProductBody as CreateProductValues,
@@ -11,4 +11,4 @@ export type {
   PutBomBody as PutBomValues,
   ProductResponse as Product,
   ProductDetailResponse as ProductDetail,
-} from "@erp/api/contracts";
+} from "@erp/contracts";

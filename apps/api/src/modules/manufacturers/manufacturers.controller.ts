@@ -6,7 +6,7 @@ import type {
   CreateManufacturerBody,
   ListManufacturersQuery,
   UpdateManufacturerBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/manufacturers/dtos/index';
 import { manufacturersService } from './manufacturers.service.js';
 
 export const manufacturersController = {

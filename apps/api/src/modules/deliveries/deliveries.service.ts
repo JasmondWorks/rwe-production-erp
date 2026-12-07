@@ -14,7 +14,7 @@ import type {
   DeliveryDetailResponse,
   DeliveryResponse,
   ListDeliveriesQuery,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/deliveries/dtos/index';
 
 function toDeliveryResponse(row: DeliveryRow): DeliveryResponse {
   return {

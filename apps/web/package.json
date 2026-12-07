@@ -3,19 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "predev": "pnpm --filter @erp/api run build:contracts",
+    "predev": "pnpm --filter @erp/contracts run build",
     "dev": "next dev --port 3000",
-    "prebuild": "pnpm --filter @erp/api run build:contracts",
+    "prebuild": "pnpm --filter @erp/contracts run build",
     "build": "next build",
     "start": "next start --port 3000",
     "lint": "eslint",
-    "pretypecheck": "pnpm --filter @erp/api run build:contracts",
+    "pretypecheck": "pnpm --filter @erp/contracts run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@erp/api": "workspace:*",
+    "@erp/contracts": "workspace:*",
     "@hookform/resolvers": "^7.0.12",
     "@radix-ui/react-alert-dialog": "^1.2.2",
     "@radix-ui/react-checkbox": "^1.4.2",

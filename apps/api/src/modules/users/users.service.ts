@@ -4,7 +4,7 @@ import { ConflictError, NotFoundError } from '../../shared/errors/index.js';
 import { pageMeta, type PageMeta } from '../../shared/http/respond.js';
 import { generateTemporaryPassword, hashPassword } from '../../shared/utils/password.js';
 import { toUserResponse } from '../auth/auth.mapper.js';
-import type { UserResponse } from '../auth/dtos/index.js';
+import type { UserResponse } from '@erp/contracts/modules/auth/dtos/index';
 import type { AuthUser } from '../../types/express.js';
 
 import { usersRepository } from './users.repository.js';
@@ -14,7 +14,7 @@ import type {
   ListUsersQuery,
   ResetPasswordResponse,
   UpdateUserBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/users/dtos/index';
 
 /**
  * Guards FR-AUTH-10: the last active admin cannot be demoted or deactivated,

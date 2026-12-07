@@ -3,7 +3,7 @@ import type { RequestHandler } from 'express';
 import { ok } from '../../shared/http/respond.js';
 
 import { componentBatchesService } from './component-batches.service.js';
-import type { AdjustBatchBody, ListComponentBatchesQuery } from './dtos/index.js';
+import type { AdjustBatchBody, ListComponentBatchesQuery } from '@erp/contracts/modules/component-batches/dtos/index';
 
 export const componentBatchesController = {
   list: (async (req, res) => {

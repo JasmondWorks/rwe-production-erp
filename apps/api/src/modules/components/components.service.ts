@@ -8,7 +8,7 @@ import type {
   CreateComponentBody,
   ListComponentsQuery,
   UpdateComponentBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/components/dtos/index';
 
 function toComponentResponse(row: ComponentRow): ComponentResponse {
   return {

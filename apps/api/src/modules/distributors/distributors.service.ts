@@ -9,7 +9,7 @@ import type {
   ListPartiesQuery,
   PartyResponse,
   UpdateDistributorBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/distributors/dtos/index';
 import { distributorsRepository } from './distributors.repository.js';
 
 function buildWhere(query: ListPartiesQuery): Prisma.DistributorWhereInput {

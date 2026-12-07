@@ -3,7 +3,7 @@ import type { RequestHandler } from 'express';
 import { created, ok } from '../../shared/http/respond.js';
 
 import { usersService } from './users.service.js';
-import type { CreateUserBody, ListUsersQuery, UpdateUserBody } from './dtos/index.js';
+import type { CreateUserBody, ListUsersQuery, UpdateUserBody } from '@erp/contracts/modules/users/dtos/index';
 
 export const usersController = {
   list: (async (req, res) => {

@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 
-import type { Role } from '../schemas.js';
+import type { Role } from '@erp/contracts/shared/schemas';
 import { ForbiddenError, UnauthenticatedError } from '../errors/index.js';
 
 /** Route-level role gate. The permission matrix lives in permissions.ts. */

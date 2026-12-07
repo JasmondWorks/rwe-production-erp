@@ -6,7 +6,7 @@ import { hashPassword, verifyPassword } from '../../shared/utils/password.js';
 
 import { authRepository } from './auth.repository.js';
 import { toUserResponse } from './auth.mapper.js';
-import type { ChangePasswordBody, LoginBody, UserResponse } from './dtos/index.js';
+import type { ChangePasswordBody, LoginBody, UserResponse } from '@erp/contracts/modules/auth/dtos/index';
 
 function issueSessionToken(userId: string, tokenVersion: number): string {
   return jwt.sign({ sub: userId, tv: tokenVersion }, env.JWT_SECRET, {

@@ -582,7 +582,7 @@ Next.js App Router with React and Tailwind. Server components load the first vie
 - Server components call the API through serverApi(), which forwards the incoming session cookie to API\_INTERNAL\_URL.
 - Client components call clientApi(), a thin fetch wrapper to the same-origin /api/v1 path (rewritten by Next.js to Express). It sends credentials, unwraps the envelope and throws a typed ApiError with code and field details.
 - Mutations use TanStack Query. On success they invalidate the relevant queries and call router.refresh() so server-rendered data updates.
-- Types and request schemas come from apps/api/src/contracts.ts, which re-exports the DTOs. Forms reuse the request schemas through the Zod resolver, so client and server validate identically.
+- Types and request schemas come from the standalone @erp/contracts package (packages/contracts), which both apps depend on and neither owns. Forms reuse the request schemas through the Zod resolver, so client and server validate identically.
 
 **Auth integration points (for the auth skill)**
 

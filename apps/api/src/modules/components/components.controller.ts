@@ -7,7 +7,7 @@ import type {
   CreateComponentBody,
   ListComponentsQuery,
   UpdateComponentBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/components/dtos/index';
 
 export const componentsController = {
   list: (async (req, res) => {

@@ -4,7 +4,7 @@ import { ok } from '../../shared/http/respond.js';
 import { authenticate } from '../../shared/middleware/authenticate.js';
 import { authorize } from '../../shared/middleware/authorize.js';
 import { passwordGate } from '../../shared/middleware/password-gate.js';
-import { PERMISSIONS } from '../../shared/permissions.js';
+import { PERMISSIONS } from '@erp/contracts/shared/permissions';
 
 import { dashboardService } from './dashboard.service.js';
 

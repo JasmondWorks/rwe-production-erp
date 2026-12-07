@@ -1,4 +1,4 @@
-import type { Role } from "@erp/api/contracts";
+import type { Role } from "@erp/contracts";
 
 import { ROUTES } from "./routes";
 

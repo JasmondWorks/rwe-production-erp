@@ -12,7 +12,7 @@ import type {
   ProductResponse,
   PutBomBody,
   UpdateProductBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/products/dtos/index';
 import { productsRepository, type BomRow } from './products.repository.js';
 
 type ProductWithCount = Product & { _count: { bomItems: number } };

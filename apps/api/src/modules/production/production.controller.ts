@@ -7,7 +7,7 @@ import type {
   ListProductionQuery,
   StartProductionBody,
   SwapSourcesBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/production/dtos/index';
 import { productionService } from './production.service.js';
 
 export const productionController = {

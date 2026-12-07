@@ -5,7 +5,7 @@ import { loginRateLimit } from '../../shared/middleware/rate-limit.js';
 import { validate } from '../../shared/http/validate.js';
 
 import { authController } from './auth.controller.js';
-import { changePasswordBody, loginBody } from './dtos/index.js';
+import { changePasswordBody, loginBody } from '@erp/contracts/modules/auth/dtos/index';
 
 export const authRoutes = Router();
 

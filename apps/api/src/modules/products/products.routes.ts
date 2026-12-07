@@ -4,15 +4,15 @@ import { validate } from '../../shared/http/validate.js';
 import { authenticate } from '../../shared/middleware/authenticate.js';
 import { authorize } from '../../shared/middleware/authorize.js';
 import { passwordGate } from '../../shared/middleware/password-gate.js';
-import { PERMISSIONS } from '../../shared/permissions.js';
-import { idParam } from '../../shared/schemas.js';
+import { PERMISSIONS } from '@erp/contracts/shared/permissions';
+import { idParam } from '@erp/contracts/shared/schemas';
 
 import {
   createProductBody,
   listProductsQuery,
   putBomBody,
   updateProductBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/products/dtos/index';
 import { productsController } from './products.controller.js';
 
 export const productsRoutes = Router();

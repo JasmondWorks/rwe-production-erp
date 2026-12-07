@@ -7,7 +7,7 @@ import type {
   ListProductsQuery,
   PutBomBody,
   UpdateProductBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/products/dtos/index';
 import { productsService } from './products.service.js';
 
 export const productsController = {

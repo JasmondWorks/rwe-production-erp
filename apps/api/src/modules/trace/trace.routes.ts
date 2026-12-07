@@ -4,10 +4,10 @@ import { validate } from '../../shared/http/validate.js';
 import { authenticate } from '../../shared/middleware/authenticate.js';
 import { authorize } from '../../shared/middleware/authorize.js';
 import { passwordGate } from '../../shared/middleware/password-gate.js';
-import { PERMISSIONS } from '../../shared/permissions.js';
-import { idParam } from '../../shared/schemas.js';
+import { PERMISSIONS } from '@erp/contracts/shared/permissions';
+import { idParam } from '@erp/contracts/shared/schemas';
 
-import { traceCodeParam } from './dtos/index.js';
+import { traceCodeParam } from '@erp/contracts/modules/trace/dtos/index';
 import { traceController } from './trace.controller.js';
 
 export const traceRoutes = Router();

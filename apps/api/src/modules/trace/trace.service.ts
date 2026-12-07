@@ -6,7 +6,7 @@ import type {
   ComponentBatchTraceResponse,
   PartyTraceResponse,
   SubBatchTraceResponse,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/trace/dtos/index';
 import {
   traceRepository,
   type BagOriginRow,

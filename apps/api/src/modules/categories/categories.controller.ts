@@ -7,7 +7,7 @@ import type {
   CreateCategoryBody,
   ListCategoriesQuery,
   UpdateCategoryBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/categories/dtos/index';
 
 export const categoriesController = {
   list: (async (req, res) => {

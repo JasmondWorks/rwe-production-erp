@@ -4,11 +4,11 @@ import { validate } from '../../shared/http/validate.js';
 import { authenticate } from '../../shared/middleware/authenticate.js';
 import { authorize } from '../../shared/middleware/authorize.js';
 import { passwordGate } from '../../shared/middleware/password-gate.js';
-import { PERMISSIONS } from '../../shared/permissions.js';
-import { idParam } from '../../shared/schemas.js';
+import { PERMISSIONS } from '@erp/contracts/shared/permissions';
+import { idParam } from '@erp/contracts/shared/schemas';
 
 import { componentBatchesController } from './component-batches.controller.js';
-import { adjustBatchBody, codeParam, listComponentBatchesQuery } from './dtos/index.js';
+import { adjustBatchBody, codeParam, listComponentBatchesQuery } from '@erp/contracts/modules/component-batches/dtos/index';
 
 export const componentBatchesRoutes = Router();
 

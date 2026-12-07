@@ -12,7 +12,7 @@ import type {
   ListShipmentsQuery,
   ShipmentDetailResponse,
   ShipmentResponse,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/shipments/dtos/index';
 import { shipmentsRepository, type ShipmentRow } from './shipments.repository.js';
 
 function toShipmentResponse(row: ShipmentRow): ShipmentResponse {

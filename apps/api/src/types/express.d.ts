@@ -1,4 +1,4 @@
-import type { Role } from '../shared/schemas.js';
+import type { Role } from '@erp/contracts/shared/schemas';
 
 export interface AuthUser {
   id: string;

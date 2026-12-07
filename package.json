@@ -18,7 +18,7 @@
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @erp/api run db:migrate",
     "db:seed": "pnpm --filter @erp/api run db:seed",
-    "build:contracts": "pnpm --filter @erp/api run build:contracts",
-    "postinstall": "pnpm --filter @erp/api run build:contracts || true"
+    "build:contracts": "pnpm --filter @erp/contracts run build",
+    "postinstall": "pnpm --filter @erp/contracts run build || true"
   }
 }

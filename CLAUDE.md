@@ -233,14 +233,31 @@ filesystem the specifier `@/shared/ui/Modal` is ambiguous with
 
 ## Shared contracts
 
-`apps/api/src/contracts.ts` re-exports the API's Zod DTOs, and `apps/api`
-compiles them to `dist/contracts/` (`pnpm build:contracts`, run automatically
-before web `dev`/`build`/`typecheck`). The web app imports
-`@erp/api/contracts`, so forms validate with the server's own schemas.
+`packages/contracts` is a standalone workspace package (`@erp/contracts`)
+holding every request and response schema. **Both apps depend on it; neither
+app imports the other.** `apps/api` and `apps/web` are deployed separately, so
+a direct import across them would make the web build require the backend source
+tree — it did, and that is why this package exists.
 
-Only Zod schemas and inferred types may be re-exported there — anything
-touching Prisma or Express would drag the database client into the browser
-bundle.
+- `@erp/contracts` — the curated barrel the web app uses.
+- `@erp/contracts/shared/schemas`, `@erp/contracts/modules/<m>/dtos/index` —
+  subpaths the API uses for the internal helpers (`text`, `boolQuery`,
+  `uniqueBy`) that the barrel deliberately does not re-export.
+
+It is built to `dist/` by `pnpm --filter @erp/contracts run build`, which runs
+automatically on `postinstall` and before web `dev`/`build`/`typecheck`.
+
+The package is **isomorphic: Zod and nothing else.** Anything touching Prisma,
+Express or Node builtins would drag the database client into the browser
+bundle, so `packages/contracts/eslint.config.mjs` fails the build on such an
+import rather than relying on anyone remembering.
+
+To verify the apps are still independent, build the web app with the backend
+absent — it must succeed:
+
+```bash
+mv apps/api /tmp/hidden && pnpm --filter @erp/web exec next build; mv /tmp/hidden apps/api
+```
 
 ## Conventions
 

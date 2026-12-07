@@ -8,7 +8,7 @@ import type {
   ListPartiesQuery,
   PartyResponse,
   UpdateSupplierBody,
-} from './dtos/index.js';
+} from '@erp/contracts/modules/suppliers/dtos/index';
 import { toPartyResponse } from './party.mapper.js';
 import { suppliersRepository } from './suppliers.repository.js';
 
