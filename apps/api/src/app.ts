@@ -17,13 +17,16 @@ import { authRoutes } from './modules/auth/auth.routes.js';
 import { categoriesRoutes } from './modules/categories/categories.routes.js';
 import { componentBatchesRoutes } from './modules/component-batches/component-batches.routes.js';
 import { componentsRoutes } from './modules/components/components.routes.js';
+import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js';
 import { deliveriesRoutes } from './modules/deliveries/deliveries.routes.js';
 import { distributorsRoutes } from './modules/distributors/distributors.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { manufacturersRoutes } from './modules/manufacturers/manufacturers.routes.js';
 import { productionRoutes } from './modules/production/production.routes.js';
 import { productsRoutes } from './modules/products/products.routes.js';
+import { shipmentsRoutes } from './modules/shipments/shipments.routes.js';
 import { suppliersRoutes } from './modules/suppliers/suppliers.routes.js';
+import { traceRoutes } from './modules/trace/trace.routes.js';
 import { usersRoutes } from './modules/users/users.routes.js';
 
 /**
@@ -86,6 +89,11 @@ export function createApp(): Express {
 
   // M3 production
   app.use('/api/v1/production', productionRoutes);
+
+  // M4 distribution, traceability and the dashboard
+  app.use('/api/v1/shipments', shipmentsRoutes);
+  app.use('/api/v1/trace', traceRoutes);
+  app.use('/api/v1/dashboard', dashboardRoutes);
 
   // 9. unmatched, then 10. the single error mapping — must be last
   app.use(notFoundHandler);

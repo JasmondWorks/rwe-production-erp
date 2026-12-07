@@ -143,6 +143,36 @@ export {
 } from './modules/production/dtos/index.js';
 
 export {
+  createShipmentBody,
+  listShipmentsQuery,
+  shipmentResponse,
+  shipmentDetailResponse,
+  finishedStockQuery,
+  finishedStockRow,
+  type CreateShipmentBody,
+  type ListShipmentsQuery,
+  type ShipmentResponse,
+  type ShipmentDetailResponse,
+  type FinishedStockQuery,
+  type FinishedStockRow,
+} from './modules/shipments/dtos/index.js';
+
+export {
+  traceCodeParam,
+  subBatchTraceResponse,
+  componentBatchTraceResponse,
+  partyTraceResponse,
+  type SubBatchTraceResponse,
+  type ComponentBatchTraceResponse,
+  type PartyTraceResponse,
+} from './modules/trace/dtos/index.js';
+
+export {
+  dashboardResponse,
+  type DashboardResponse,
+} from './modules/dashboard/dtos/index.js';
+
+export {
   id,
   idParam,
   dt,

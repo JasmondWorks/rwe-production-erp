@@ -21,8 +21,14 @@ const envSchema = z.object({
 
   WEB_ORIGIN: z.string().url(),
 
-  SEED_ADMIN_EMAIL: z.string().email().optional(),
-  SEED_ADMIN_PASSWORD: z.string().min(10).optional(),
+  /**
+   * Seed-only, and deliberately NOT strength-checked here: these are read by
+   * one script, so refusing to boot the whole API over a weak dev seed
+   * password is the wrong trade. prisma/seed.ts enforces the minimum length
+   * where it actually matters.
+   */
+  SEED_ADMIN_EMAIL: z.string().optional(),
+  SEED_ADMIN_PASSWORD: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
