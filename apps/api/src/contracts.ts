@@ -32,6 +32,72 @@ export {
 } from './modules/users/dtos/index.js';
 
 export {
+  createCategoryBody,
+  updateCategoryBody,
+  listCategoriesQuery,
+  categoryResponse,
+  type CreateCategoryBody,
+  type UpdateCategoryBody,
+  type ListCategoriesQuery,
+  type CategoryResponse,
+} from './modules/categories/dtos/index.js';
+
+export {
+  createManufacturerBody,
+  updateManufacturerBody,
+  listManufacturersQuery,
+  manufacturerResponse,
+  type CreateManufacturerBody,
+  type UpdateManufacturerBody,
+  type ListManufacturersQuery,
+  type ManufacturerResponse,
+} from './modules/manufacturers/dtos/index.js';
+
+export {
+  createSupplierBody,
+  updateSupplierBody,
+  listPartiesQuery,
+  partyResponse,
+  type CreateSupplierBody,
+  type UpdateSupplierBody,
+  type ListPartiesQuery,
+  type PartyResponse,
+} from './modules/suppliers/dtos/index.js';
+
+export {
+  createDistributorBody,
+  updateDistributorBody,
+  type CreateDistributorBody,
+  type UpdateDistributorBody,
+} from './modules/distributors/dtos/index.js';
+
+export {
+  createComponentBody,
+  updateComponentBody,
+  listComponentsQuery,
+  componentResponse,
+  type CreateComponentBody,
+  type UpdateComponentBody,
+  type ListComponentsQuery,
+  type ComponentResponse,
+} from './modules/components/dtos/index.js';
+
+export {
+  createProductBody,
+  updateProductBody,
+  listProductsQuery,
+  putBomBody,
+  productResponse,
+  productDetailResponse,
+  type CreateProductBody,
+  type UpdateProductBody,
+  type ListProductsQuery,
+  type PutBomBody,
+  type ProductResponse,
+  type ProductDetailResponse,
+} from './modules/products/dtos/index.js';
+
+export {
   id,
   idParam,
   dt,

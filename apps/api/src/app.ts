@@ -14,7 +14,13 @@ import {
 } from './shared/middleware/request-guards.js';
 import { logger } from './shared/utils/logger.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
+import { categoriesRoutes } from './modules/categories/categories.routes.js';
+import { componentsRoutes } from './modules/components/components.routes.js';
+import { distributorsRoutes } from './modules/distributors/distributors.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
+import { manufacturersRoutes } from './modules/manufacturers/manufacturers.routes.js';
+import { productsRoutes } from './modules/products/products.routes.js';
+import { suppliersRoutes } from './modules/suppliers/suppliers.routes.js';
 import { usersRoutes } from './modules/users/users.routes.js';
 
 /**
@@ -62,6 +68,14 @@ export function createApp(): Express {
   app.use('/health', healthRoutes);
   app.use('/api/v1/auth', authRoutes);
   app.use('/api/v1/users', usersRoutes);
+
+  // M1 master data
+  app.use('/api/v1/categories', categoriesRoutes);
+  app.use('/api/v1/manufacturers', manufacturersRoutes);
+  app.use('/api/v1/suppliers', suppliersRoutes);
+  app.use('/api/v1/distributors', distributorsRoutes);
+  app.use('/api/v1/components', componentsRoutes);
+  app.use('/api/v1/products', productsRoutes);
 
   // 9. unmatched, then 10. the single error mapping — must be last
   app.use(notFoundHandler);

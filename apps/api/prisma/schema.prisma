@@ -1,10 +1,21 @@
 // Electronics ERP data model.
 //
-// Two rules shape everything here:
-//   1. Stock is a ledger. On-hand quantity is DERIVED from movements and lot
-//      remainders, never stored as a counter (D-01).
-//   2. The ledger is append-only. StockMovement and FinishedStockMovement
-//      reject UPDATE and DELETE at the database level.
+// Three rules shape everything here:
+//
+//   1. Components are tracked as BATCHES, never as individual units. One
+//      physical bag/carton = one ComponentBatch, carrying a printed, prefixed
+//      code that is attached to the bag.
+//
+//   2. Provenance is RECORDED, not inferred. A production run names the exact
+//      component batches it draws from, so there is no FIFO allocation and no
+//      guessing which bag ended up in which product.
+//
+//   3. The ledger is append-only. ComponentMovement and FinishedMovement reject
+//      UPDATE and DELETE at the database level; corrections are new rows.
+//
+// Traceability chain, traversable both ways with no inference:
+//   Manufacturer/Supplier -> Delivery -> ComponentBatch
+//     -> ProductionBatch -> ProductionSubBatch -> Shipment -> Distributor
 
 generator client {
   provider = "prisma-client-js"
@@ -22,26 +33,21 @@ enum Role {
   PRODUCTION
 }
 
-enum BatchStatus {
+enum ProductionStatus {
   DRAFT
+  IN_PROGRESS
   COMPLETED
   CANCELLED
 }
 
-enum LotSource {
+enum ComponentMovementType {
   RECEIPT
-  ADJUSTMENT
-  OPENING
-}
-
-enum MovementType {
-  RECEIPT
-  BATCH_USE
+  PRODUCTION_USE
   ADJUSTMENT
 }
 
 enum FinishedMovementType {
-  BATCH_OUTPUT
+  PRODUCTION_OUTPUT
   SHIPMENT
   ADJUSTMENT
 }
@@ -69,16 +75,52 @@ model User {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  receipts          Receipt[]
-  movements         StockMovement[]
-  finishedMovements FinishedStockMovement[]
-  batchesCreated    Batch[]                 @relation("BatchCreatedBy")
-  batchesCompleted  Batch[]                 @relation("BatchCompletedBy")
+  deliveries        Delivery[]
+  componentBatches  ComponentBatch[]
+  movements         ComponentMovement[]
+  finishedMovements FinishedMovement[]
+  batchesCreated    ProductionBatch[]     @relation("ProductionCreatedBy")
+  subBatchesClosed  ProductionSubBatch[]
   shipments         Shipment[]
 
   @@index([role, isActive])
 }
 
+// ---------------------------------------------------------------------------
+// Master data
+// ---------------------------------------------------------------------------
+
+/// Groups components by kind — "Capacitors", "Resistors", "Microcontrollers".
+/// A component is a specific type and value WITHIN a category.
+model Category {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  components Component[]
+}
+
+/// Who MADE the part (Murata, TI). Distinct from Supplier, who sold it to us.
+/// A first-class entity so a finished unit can be traced back to its makers.
+model Manufacturer {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  website     String?
+  contactName String?
+  email       String?
+  phone       String?
+  notes       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  componentBatches ComponentBatch[]
+}
+
+/// Who we BOUGHT from — a distributor, broker or local vendor.
 model Supplier {
   id          String   @id @default(uuid())
   name        String   @unique
@@ -91,10 +133,11 @@ model Supplier {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  receipts Receipt[]
-  lots     StockLot[]
+  deliveries       Delivery[]
+  componentBatches ComponentBatch[]
 }
 
+/// Who receives finished products.
 model Distributor {
   id          String   @id @default(uuid())
   name        String   @unique
@@ -110,25 +153,33 @@ model Distributor {
   shipments Shipment[]
 }
 
+/// A specific component type and value, e.g. "Ceramic capacitor 100nF 0402".
+/// The manufacturer is NOT here — it belongs to the batch, so the same part can
+/// be stocked from several manufacturers without duplicating the component.
 model Component {
   id           String   @id @default(uuid())
   sku          String   @unique
+  categoryId   String
   name         String
-  description  String?
-  manufacturer String?
+  /// The electrical value or rating: "100nF", "10k", "STM32F103C8T6".
+  value        String?
+  packageType  String?
   mpn          String?
+  description  String?
   unit         String   @default("pcs")
   reorderLevel Int      @default(0)
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  bomItems      BomItem[]
-  batchBomItems BatchBomItem[]
-  receiptLines  ReceiptLine[]
-  lots          StockLot[]
-  movements     StockMovement[]
+  category         Category               @relation(fields: [categoryId], references: [id])
+  bomItems         BomItem[]
+  batchBomItems    ProductionBomItem[]
+  componentBatches ComponentBatch[]
+  movements        ComponentMovement[]
+  sources          ProductionBatchSource[]
 
+  @@index([categoryId])
   @@index([name])
 }
 
@@ -142,10 +193,11 @@ model Product {
   updatedAt   DateTime @updatedAt
 
   bomItems BomItem[]
-  batches  Batch[]
-  finished FinishedStockMovement[]
+  batches  ProductionBatch[]
+  finished FinishedMovement[]
 }
 
+/// How much of one component one unit of a product needs.
 model BomItem {
   id          String @id @default(uuid())
   productId   String
@@ -158,136 +210,222 @@ model BomItem {
   @@unique([productId, componentId])
 }
 
-model Receipt {
-  id          String   @id @default(uuid())
-  code        String   @unique
-  supplierId  String
-  receivedAt  DateTime
-  reference    String?
-  note        String?
-  createdById String
-  createdAt   DateTime @default(now())
+// ---------------------------------------------------------------------------
+// Inbound: a delivery arrives, carrying one bag per component
+// ---------------------------------------------------------------------------
 
-  supplier  Supplier      @relation(fields: [supplierId], references: [id])
-  createdBy User          @relation(fields: [createdById], references: [id])
-  lines     ReceiptLine[]
+/// One order arrival. Groups the bags that came in together so "what arrived on
+/// Tuesday" is answerable and the dates are entered once.
+model Delivery {
+  id            String   @id @default(uuid())
+  code          String   @unique
+  supplierId    String
+  reference     String?
+  /// When the shipment left the supplier — the front of the transit window.
+  departureDate DateTime?
+  arrivalDate   DateTime
+  note          String?
+  createdById   String
+  createdAt     DateTime @default(now())
 
-  @@index([supplierId, receivedAt])
+  supplier  Supplier         @relation(fields: [supplierId], references: [id])
+  createdBy User             @relation(fields: [createdById], references: [id])
+  batches   ComponentBatch[]
+
+  @@index([supplierId, arrivalDate])
   @@index([code])
 }
 
-model ReceiptLine {
-  id          String @id @default(uuid())
-  receiptId   String
-  componentId String
-  qty         Int
-  lotRef      String?
+/// ONE PHYSICAL BAG. The unit of inventory.
+///
+/// `code` is printed and attached to the bag, so it must be short and
+/// recognisable at a glance (CB-2026-0042). `qtyRemaining` is the live figure
+/// drawn down by production; on-hand per component is the sum across batches.
+model ComponentBatch {
+  id             String   @id @default(uuid())
+  code           String   @unique
+  componentId    String
+  manufacturerId String
+  /// Null for an opening-balance or adjustment batch, which has no delivery.
+  deliveryId     String?
+  supplierId     String?
+  qtyReceived    Int
+  qtyRemaining   Int
+  /// The manufacturer's own lot/date code, free text for now.
+  lotRef         String?
+  departureDate  DateTime?
+  arrivalDate    DateTime
   /// Captured now though hidden in the MVP UI: adding cost after go-live would
   /// mean a migration with no history behind it (Gaps, section 5).
-  unitCost    Decimal? @db.Decimal(14, 4)
-  currency    String?  @db.VarChar(3)
+  unitCost       Decimal? @db.Decimal(14, 4)
+  currency       String?  @db.VarChar(3)
+  note           String?
+  createdById    String
+  createdAt      DateTime @default(now())
 
-  receipt   Receipt   @relation(fields: [receiptId], references: [id])
-  component Component @relation(fields: [componentId], references: [id])
-  lot       StockLot?
-  movements StockMovement[]
+  component    Component    @relation(fields: [componentId], references: [id])
+  manufacturer Manufacturer @relation(fields: [manufacturerId], references: [id])
+  delivery     Delivery?    @relation(fields: [deliveryId], references: [id])
+  supplier     Supplier?    @relation(fields: [supplierId], references: [id])
+  createdBy    User         @relation(fields: [createdById], references: [id])
 
-  @@unique([receiptId, componentId])
+  movements ComponentMovement[]
+  sources   ProductionBatchSource[]
+
+  @@index([componentId, arrivalDate])
+  @@index([manufacturerId])
+  @@index([deliveryId])
+  @@index([code])
 }
 
-model StockLot {
-  id            String    @id @default(uuid())
-  componentId   String
-  supplierId    String?
-  receiptLineId String?   @unique
-  source        LotSource
-  qtyReceived   Int
-  qtyRemaining  Int
-  lotRef        String?
-  receivedAt    DateTime
-  createdAt     DateTime  @default(now())
+/// Append-only ledger for component stock. Signed: positive adds, negative
+/// consumes. Every row names the batch it moved, so the ledger alone answers
+/// where any quantity came from or went.
+model ComponentMovement {
+  id               String                @id @default(uuid())
+  componentId      String
+  componentBatchId String
+  qty              Int
+  type             ComponentMovementType
+  /// Set when the movement is production consumption.
+  subBatchId       String?
+  reason           AdjustmentReason?
+  note             String?
+  createdById      String
+  createdAt        DateTime              @default(now())
 
-  component   Component    @relation(fields: [componentId], references: [id])
-  supplier    Supplier?    @relation(fields: [supplierId], references: [id])
-  receiptLine ReceiptLine? @relation(fields: [receiptLineId], references: [id])
-  movements   StockMovement[]
-
-  @@index([componentId, receivedAt, createdAt])
-  @@index([supplierId])
-}
-
-model StockMovement {
-  id            String            @id @default(uuid())
-  componentId   String
-  lotId         String
-  /// Signed: positive adds to stock, negative consumes it.
-  qty           Int
-  type          MovementType
-  batchId       String?
-  receiptLineId String?
-  reason        AdjustmentReason?
-  note          String?
-  createdById   String
-  createdAt     DateTime          @default(now())
-
-  component   Component    @relation(fields: [componentId], references: [id])
-  lot         StockLot     @relation(fields: [lotId], references: [id])
-  batch       Batch?       @relation(fields: [batchId], references: [id])
-  receiptLine ReceiptLine? @relation(fields: [receiptLineId], references: [id])
-  createdBy   User         @relation(fields: [createdById], references: [id])
+  component      Component           @relation(fields: [componentId], references: [id])
+  componentBatch ComponentBatch      @relation(fields: [componentBatchId], references: [id])
+  subBatch       ProductionSubBatch? @relation(fields: [subBatchId], references: [id])
+  createdBy      User                @relation(fields: [createdById], references: [id])
 
   @@index([componentId, createdAt])
-  @@index([batchId])
-  @@index([lotId])
+  @@index([componentBatchId])
+  @@index([subBatchId])
 }
 
-model Batch {
-  id            String      @id @default(uuid())
-  code          String      @unique
-  productId     String
-  status        BatchStatus @default(DRAFT)
-  plannedQty    Int
-  goodQty       Int?
-  scrapQty      Int?
-  note          String?
-  createdById   String
-  completedById String?
-  createdAt     DateTime    @default(now())
-  completedAt   DateTime?
-  cancelledAt   DateTime?
+// ---------------------------------------------------------------------------
+// Production: a run bound to a named set of bags, closing out sub-batches
+// ---------------------------------------------------------------------------
 
-  product     Product        @relation(fields: [productId], references: [id])
-  createdBy   User           @relation("BatchCreatedBy", fields: [createdById], references: [id])
-  completedBy User?          @relation("BatchCompletedBy", fields: [completedById], references: [id])
-  bomItems    BatchBomItem[]
-  movements   StockMovement[]
-  finished    FinishedStockMovement[]
-  shipmentLines ShipmentLine[]
+/// One production run of one product.
+///
+/// Defined by the component batches it draws from (ProductionBatchSource).
+/// Output is logged as one or more sub-batches; a run ends when a component is
+/// exhausted and the operator chooses not to swap in a fresh bag.
+model ProductionBatch {
+  id          String           @id @default(uuid())
+  code        String           @unique
+  productId   String
+  status      ProductionStatus @default(DRAFT)
+  /// What the operator intends to build. Advisory — actual output is the sum
+  /// of the sub-batches.
+  plannedQty  Int
+  note        String?
+  createdById String
+  createdAt   DateTime         @default(now())
+  startedAt   DateTime?
+  endedAt     DateTime?
+  cancelledAt DateTime?
+
+  product   Product @relation(fields: [productId], references: [id])
+  createdBy User    @relation("ProductionCreatedBy", fields: [createdById], references: [id])
+
+  bomItems   ProductionBomItem[]
+  sources    ProductionBatchSource[]
+  subBatches ProductionSubBatch[]
 
   @@index([status, createdAt])
   @@index([productId])
   @@index([code])
 }
 
-/// A batch's own copy of the BOM, so later BOM edits cannot alter a draft
-/// already in flight (D-06 / EC-07).
-model BatchBomItem {
+/// The run's own copy of the BOM, so later BOM edits cannot alter a run in
+/// flight.
+model ProductionBomItem {
   id          String @id @default(uuid())
   batchId     String
   componentId String
   qtyPerUnit  Int
 
-  batch     Batch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  component Component @relation(fields: [componentId], references: [id])
+  batch     ProductionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  component Component       @relation(fields: [componentId], references: [id])
 
   @@unique([batchId, componentId])
 }
 
-model FinishedStockMovement {
+/// The operator's explicit choice: for this component, draw from THIS bag.
+///
+/// `supersededAt` is set when the bag is exhausted and swapped, which is what
+/// lets one run span several bags per component while each sub-batch still
+/// records exactly which bags were in force when it closed.
+model ProductionBatchSource {
+  id               String    @id @default(uuid())
+  batchId          String
+  componentId      String
+  componentBatchId String
+  selectedAt       DateTime  @default(now())
+  supersededAt     DateTime?
+
+  batch          ProductionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  component      Component       @relation(fields: [componentId], references: [id])
+  componentBatch ComponentBatch  @relation(fields: [componentBatchId], references: [id])
+
+  /// One ACTIVE bag per component per run. Enforced by a partial unique index
+  /// in the migration, since Prisma cannot express "unique where null".
+  @@index([batchId, componentId])
+  @@index([componentBatchId])
+}
+
+/// A logged block of finished units — THE traceable identity of a product unit.
+///
+/// Every unit in a sub-batch carries this one code (PB-2026-0007-A). Closing a
+/// sub-batch snapshots the component batches in force, so the link from unit to
+/// bag is permanent even after the run moves on to a different bag.
+model ProductionSubBatch {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  batchId     String
+  /// Sequence within the run: 1 -> A, 2 -> B. Drives the code suffix.
+  sequence    Int
+  goodQty     Int
+  scrapQty    Int      @default(0)
+  note        String?
+  closedById  String
+  closedAt    DateTime @default(now())
+
+  batch    ProductionBatch @relation(fields: [batchId], references: [id])
+  closedBy User            @relation(fields: [closedById], references: [id])
+
+  consumption   ComponentMovement[]
+  sources       ProductionSubBatchSource[]
+  finished      FinishedMovement[]
+  shipmentLines ShipmentLine[]
+
+  @@unique([batchId, sequence])
+  @@index([code])
+}
+
+/// Immutable snapshot: which bag fed which component for this sub-batch, and
+/// how much came out of it. This is the row a recall query reads.
+model ProductionSubBatchSource {
+  id               String @id @default(uuid())
+  subBatchId       String
+  componentId      String
+  componentBatchId String
+  qtyConsumed      Int
+
+  subBatch ProductionSubBatch @relation(fields: [subBatchId], references: [id], onDelete: Cascade)
+
+  @@unique([subBatchId, componentId])
+  @@index([componentBatchId])
+}
+
+/// Append-only ledger for finished goods, keyed on the sub-batch.
+model FinishedMovement {
   id             String               @id @default(uuid())
   productId      String
-  batchId        String
-  /// Signed: BATCH_OUTPUT adds, SHIPMENT subtracts.
+  subBatchId     String
   qty            Int
   type           FinishedMovementType
   shipmentLineId String?              @unique
@@ -296,14 +434,18 @@ model FinishedStockMovement {
   createdById    String
   createdAt      DateTime             @default(now())
 
-  product      Product       @relation(fields: [productId], references: [id])
-  batch        Batch         @relation(fields: [batchId], references: [id])
-  shipmentLine ShipmentLine? @relation(fields: [shipmentLineId], references: [id])
-  createdBy    User          @relation(fields: [createdById], references: [id])
+  product      Product            @relation(fields: [productId], references: [id])
+  subBatch     ProductionSubBatch @relation(fields: [subBatchId], references: [id])
+  shipmentLine ShipmentLine?      @relation(fields: [shipmentLineId], references: [id])
+  createdBy    User               @relation(fields: [createdById], references: [id])
 
-  @@index([batchId])
+  @@index([subBatchId])
   @@index([productId])
 }
+
+// ---------------------------------------------------------------------------
+// Outbound
+// ---------------------------------------------------------------------------
 
 model Shipment {
   id            String   @id @default(uuid())
@@ -323,21 +465,24 @@ model Shipment {
   @@index([code])
 }
 
+/// Lines reference a SUB-BATCH, not a run: the sub-batch code is the identity
+/// physically on the units being shipped.
 model ShipmentLine {
   id         String @id @default(uuid())
   shipmentId String
-  batchId    String
+  subBatchId String
   qty        Int
 
-  shipment Shipment @relation(fields: [shipmentId], references: [id])
-  batch    Batch    @relation(fields: [batchId], references: [id])
-  movement FinishedStockMovement?
+  shipment Shipment           @relation(fields: [shipmentId], references: [id])
+  subBatch ProductionSubBatch @relation(fields: [subBatchId], references: [id])
+  movement FinishedMovement?
 
-  @@unique([shipmentId, batchId])
+  @@unique([shipmentId, subBatchId])
+  @@index([subBatchId])
 }
 
 /// Gapless-in-practice sequence per prefix and year, incremented inside the
-/// writing transaction so a rollback also undoes the number (BFR-10).
+/// writing transaction so a rollback also undoes the number.
 model Counter {
   key   String @id
   value Int

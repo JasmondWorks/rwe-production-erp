@@ -7,6 +7,13 @@ import type { Role } from './schemas.js';
 export const PERMISSIONS = {
   MANAGE_USERS: ['ADMIN'],
 
+  // Categories and manufacturers are master data the storekeeper maintains
+  // alongside components, so they follow the component permissions.
+  VIEW_CATEGORIES: ['ADMIN', 'STORE', 'PRODUCTION'],
+  MANAGE_CATEGORIES: ['ADMIN', 'STORE'],
+  VIEW_MANUFACTURERS: ['ADMIN', 'STORE', 'PRODUCTION'],
+  MANAGE_MANUFACTURERS: ['ADMIN', 'STORE'],
+
   VIEW_SUPPLIERS: ['ADMIN', 'STORE'],
   MANAGE_SUPPLIERS: ['ADMIN', 'STORE'],
   VIEW_DISTRIBUTORS: ['ADMIN', 'STORE', 'PRODUCTION'],

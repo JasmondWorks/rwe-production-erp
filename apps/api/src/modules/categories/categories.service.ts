@@ -1,0 +1,105 @@
+import type { Category, Prisma } from '@prisma/client';
+
+import { ConflictError, NotFoundError } from '../../shared/errors/index.js';
+import { pageMeta, type PageMeta } from '../../shared/http/respond.js';
+
+import { categoriesRepository } from './categories.repository.js';
+import type {
+  CategoryResponse,
+  CreateCategoryBody,
+  ListCategoriesQuery,
+  UpdateCategoryBody,
+} from './dtos/index.js';
+
+type CategoryWithCount = Category & { _count: { components: number } };
+
+function toCategoryResponse(category: CategoryWithCount): CategoryResponse {
+  return {
+    id: category.id,
+    name: category.name,
+    description: category.description,
+    isActive: category.isActive,
+    componentCount: category._count.components,
+    createdAt: category.createdAt.toISOString(),
+    updatedAt: category.updatedAt.toISOString(),
+  };
+}
+
+export const categoriesService = {
+  async list(
+    query: ListCategoriesQuery,
+  ): Promise<{ categories: CategoryResponse[]; meta: PageMeta }> {
+    const where: Prisma.CategoryWhereInput = {
+      ...(query.isActive === undefined ? {} : { isActive: query.isActive }),
+      ...(query.q ? { name: { contains: query.q, mode: 'insensitive' } } : {}),
+    };
+
+    const [rows, total] = await Promise.all([
+      categoriesRepository.list(
+        where,
+        { [query.sort]: query.dir },
+        (query.page - 1) * query.limit,
+        query.limit,
+      ),
+      categoriesRepository.count(where),
+    ]);
+
+    return {
+      categories: rows.map(toCategoryResponse),
+      meta: pageMeta(query.page, query.limit, total),
+    };
+  },
+
+  async create(input: CreateCategoryBody): Promise<CategoryResponse> {
+    if (await categoriesRepository.findByName(input.name)) {
+      throw new ConflictError('DUPLICATE_NAME', 'A category with that name already exists');
+    }
+
+    return toCategoryResponse(
+      await categoriesRepository.insert({
+        name: input.name,
+        description: input.description ?? null,
+      }),
+    );
+  },
+
+  async update(id: string, patch: UpdateCategoryBody): Promise<CategoryResponse> {
+    const existing = await categoriesRepository.findById(id);
+    if (!existing) throw new NotFoundError('NOT_FOUND', 'No such category');
+
+    if (patch.name !== undefined && patch.name.toLowerCase() !== existing.name.toLowerCase()) {
+      const clash = await categoriesRepository.findByName(patch.name);
+      if (clash && clash.id !== id) {
+        throw new ConflictError('DUPLICATE_NAME', 'A category with that name already exists');
+      }
+    }
+
+    // Deactivating a category would orphan its components from every picker,
+    // so it is blocked while any active component sits under it.
+    if (patch.isActive === false && existing.isActive) {
+      const active = await categoriesRepository.countActiveComponents(id);
+      if (active > 0) {
+        throw new ConflictError(
+          'IN_USE',
+          `${active} active component(s) are in this category`,
+        );
+      }
+    }
+
+    return toCategoryResponse(
+      await categoriesRepository.update(id, {
+        ...(patch.name === undefined ? {} : { name: patch.name }),
+        ...(patch.description === undefined ? {} : { description: patch.description }),
+        ...(patch.isActive === undefined ? {} : { isActive: patch.isActive }),
+      }),
+    );
+  },
+
+  async assertUsable(id: string): Promise<void> {
+    const category = await categoriesRepository.findById(id);
+    if (!category) throw new NotFoundError('NOT_FOUND', 'No such category');
+    if (!category.isActive) {
+      throw new ConflictError('INACTIVE_REFERENCE', 'That category is deactivated');
+    }
+  },
+};
