@@ -1,0 +1,71 @@
+import { Router } from 'express';
+
+import { validate } from '../../shared/http/validate.js';
+import { authenticate } from '../../shared/middleware/authenticate.js';
+import { authorize } from '../../shared/middleware/authorize.js';
+import { passwordGate } from '../../shared/middleware/password-gate.js';
+import { PERMISSIONS } from '../../shared/permissions.js';
+import { idParam } from '../../shared/schemas.js';
+
+import {
+  closeSubBatchBody,
+  listProductionQuery,
+  startProductionBody,
+  swapSourcesBody,
+} from './dtos/index.js';
+import { productionController } from './production.controller.js';
+
+export const productionRoutes = Router();
+
+productionRoutes.use(authenticate, passwordGate);
+
+productionRoutes.get(
+  '/',
+  authorize(...PERMISSIONS.VIEW_BATCHES),
+  validate({ query: listProductionQuery }),
+  productionController.list,
+);
+
+productionRoutes.post(
+  '/',
+  authorize(...PERMISSIONS.MANAGE_BATCHES),
+  validate({ body: startProductionBody }),
+  productionController.start,
+);
+
+productionRoutes.get(
+  '/:id',
+  authorize(...PERMISSIONS.VIEW_BATCHES),
+  validate({ params: idParam }),
+  productionController.getById,
+);
+
+/** Mints the ID printed on every unit in the sub-batch. */
+productionRoutes.post(
+  '/:id/sub-batches',
+  authorize(...PERMISSIONS.MANAGE_BATCHES),
+  validate({ params: idParam, body: closeSubBatchBody }),
+  productionController.closeSubBatch,
+);
+
+/** Swaps a fresh bag in for one that ran dry. */
+productionRoutes.post(
+  '/:id/sources',
+  authorize(...PERMISSIONS.MANAGE_BATCHES),
+  validate({ params: idParam, body: swapSourcesBody }),
+  productionController.swapSources,
+);
+
+productionRoutes.post(
+  '/:id/end',
+  authorize(...PERMISSIONS.MANAGE_BATCHES),
+  validate({ params: idParam }),
+  productionController.end,
+);
+
+productionRoutes.post(
+  '/:id/cancel',
+  authorize(...PERMISSIONS.MANAGE_BATCHES),
+  validate({ params: idParam }),
+  productionController.cancel,
+);

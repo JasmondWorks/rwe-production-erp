@@ -45,8 +45,18 @@ export class NotFoundError extends AppError {
 }
 
 export class ConflictError extends AppError {
-  constructor(code: string, message = 'The request conflicts with the current state') {
-    super(code, 409, message);
+  /**
+   * `details` carries the context a screen needs to act on the conflict — the
+   * per-component shortage list behind INSUFFICIENT_BATCH_STOCK is the reason
+   * it exists, since the operator has to see which batch fell short by how
+   * much, not just that something did.
+   */
+  constructor(
+    code: string,
+    message = 'The request conflicts with the current state',
+    details?: ErrorDetail[],
+  ) {
+    super(code, 409, message, details);
   }
 }
 

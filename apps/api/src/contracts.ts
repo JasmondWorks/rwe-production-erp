@@ -122,6 +122,27 @@ export {
 } from './modules/deliveries/dtos/index.js';
 
 export {
+  productionStatus,
+  sourceSelection,
+  startProductionBody,
+  closeSubBatchBody,
+  swapSourcesBody,
+  listProductionQuery,
+  productionResponse,
+  productionDetailResponse,
+  subBatchResponse,
+  shortfallDetail,
+  type StartProductionBody,
+  type CloseSubBatchBody,
+  type SwapSourcesBody,
+  type ListProductionQuery,
+  type ProductionResponse,
+  type ProductionDetailResponse,
+  type SubBatchResponse,
+  type SourceView,
+} from './modules/production/dtos/index.js';
+
+export {
   id,
   idParam,
   dt,
