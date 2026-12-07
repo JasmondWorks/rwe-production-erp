@@ -13,7 +13,7 @@ export const authRepository = {
 
   updatePassword: (
     id: string,
-    data: Pick<Prisma.UserUpdateInput, 'passwordHash' | 'mustChangePassword'>,
+    data: Pick<Prisma.UserUpdateInput, 'passwordHash' | 'mustChangePassword' | 'tokenVersion'>,
     db: Db = prisma,
   ) => db.user.update({ where: { id }, data }),
 };

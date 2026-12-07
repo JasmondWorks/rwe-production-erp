@@ -1,6 +1,10 @@
-// Electronics ERP — M0 Foundation.
-// Only the User model is materialised; the master-data, inventory, production
-// and distribution models arrive with M1–M4 per the System Design Document.
+// Electronics ERP data model.
+//
+// Two rules shape everything here:
+//   1. Stock is a ledger. On-hand quantity is DERIVED from movements and lot
+//      remainders, never stored as a counter (D-01).
+//   2. The ledger is append-only. StockMovement and FinishedStockMovement
+//      reject UPDATE and DELETE at the database level.
 
 generator client {
   provider = "prisma-client-js"
@@ -18,6 +22,39 @@ enum Role {
   PRODUCTION
 }
 
+enum BatchStatus {
+  DRAFT
+  COMPLETED
+  CANCELLED
+}
+
+enum LotSource {
+  RECEIPT
+  ADJUSTMENT
+  OPENING
+}
+
+enum MovementType {
+  RECEIPT
+  BATCH_USE
+  ADJUSTMENT
+}
+
+enum FinishedMovementType {
+  BATCH_OUTPUT
+  SHIPMENT
+  ADJUSTMENT
+}
+
+enum AdjustmentReason {
+  OPENING_BALANCE
+  COUNT_CORRECTION
+  DAMAGED
+  LOST
+  FOUND
+  OTHER
+}
+
 model User {
   id                 String    @id @default(uuid())
   name               String
@@ -26,9 +63,282 @@ model User {
   role               Role
   isActive           Boolean   @default(true)
   mustChangePassword Boolean   @default(true)
+  /// Bumped on every password change so tokens issued earlier stop verifying.
+  tokenVersion       Int       @default(0)
   lastLoginAt        DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
+  receipts          Receipt[]
+  movements         StockMovement[]
+  finishedMovements FinishedStockMovement[]
+  batchesCreated    Batch[]                 @relation("BatchCreatedBy")
+  batchesCompleted  Batch[]                 @relation("BatchCompletedBy")
+  shipments         Shipment[]
+
   @@index([role, isActive])
+}
+
+model Supplier {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  contactName String?
+  email       String?
+  phone       String?
+  address     String?
+  notes       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  receipts Receipt[]
+  lots     StockLot[]
+}
+
+model Distributor {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  contactName String?
+  email       String?
+  phone       String?
+  address     String?
+  notes       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  shipments Shipment[]
+}
+
+model Component {
+  id           String   @id @default(uuid())
+  sku          String   @unique
+  name         String
+  description  String?
+  manufacturer String?
+  mpn          String?
+  unit         String   @default("pcs")
+  reorderLevel Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  bomItems      BomItem[]
+  batchBomItems BatchBomItem[]
+  receiptLines  ReceiptLine[]
+  lots          StockLot[]
+  movements     StockMovement[]
+
+  @@index([name])
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  sku         String   @unique
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  bomItems BomItem[]
+  batches  Batch[]
+  finished FinishedStockMovement[]
+}
+
+model BomItem {
+  id          String @id @default(uuid())
+  productId   String
+  componentId String
+  qtyPerUnit  Int
+
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  component Component @relation(fields: [componentId], references: [id])
+
+  @@unique([productId, componentId])
+}
+
+model Receipt {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  supplierId  String
+  receivedAt  DateTime
+  reference    String?
+  note        String?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  supplier  Supplier      @relation(fields: [supplierId], references: [id])
+  createdBy User          @relation(fields: [createdById], references: [id])
+  lines     ReceiptLine[]
+
+  @@index([supplierId, receivedAt])
+  @@index([code])
+}
+
+model ReceiptLine {
+  id          String @id @default(uuid())
+  receiptId   String
+  componentId String
+  qty         Int
+  lotRef      String?
+  /// Captured now though hidden in the MVP UI: adding cost after go-live would
+  /// mean a migration with no history behind it (Gaps, section 5).
+  unitCost    Decimal? @db.Decimal(14, 4)
+  currency    String?  @db.VarChar(3)
+
+  receipt   Receipt   @relation(fields: [receiptId], references: [id])
+  component Component @relation(fields: [componentId], references: [id])
+  lot       StockLot?
+  movements StockMovement[]
+
+  @@unique([receiptId, componentId])
+}
+
+model StockLot {
+  id            String    @id @default(uuid())
+  componentId   String
+  supplierId    String?
+  receiptLineId String?   @unique
+  source        LotSource
+  qtyReceived   Int
+  qtyRemaining  Int
+  lotRef        String?
+  receivedAt    DateTime
+  createdAt     DateTime  @default(now())
+
+  component   Component    @relation(fields: [componentId], references: [id])
+  supplier    Supplier?    @relation(fields: [supplierId], references: [id])
+  receiptLine ReceiptLine? @relation(fields: [receiptLineId], references: [id])
+  movements   StockMovement[]
+
+  @@index([componentId, receivedAt, createdAt])
+  @@index([supplierId])
+}
+
+model StockMovement {
+  id            String            @id @default(uuid())
+  componentId   String
+  lotId         String
+  /// Signed: positive adds to stock, negative consumes it.
+  qty           Int
+  type          MovementType
+  batchId       String?
+  receiptLineId String?
+  reason        AdjustmentReason?
+  note          String?
+  createdById   String
+  createdAt     DateTime          @default(now())
+
+  component   Component    @relation(fields: [componentId], references: [id])
+  lot         StockLot     @relation(fields: [lotId], references: [id])
+  batch       Batch?       @relation(fields: [batchId], references: [id])
+  receiptLine ReceiptLine? @relation(fields: [receiptLineId], references: [id])
+  createdBy   User         @relation(fields: [createdById], references: [id])
+
+  @@index([componentId, createdAt])
+  @@index([batchId])
+  @@index([lotId])
+}
+
+model Batch {
+  id            String      @id @default(uuid())
+  code          String      @unique
+  productId     String
+  status        BatchStatus @default(DRAFT)
+  plannedQty    Int
+  goodQty       Int?
+  scrapQty      Int?
+  note          String?
+  createdById   String
+  completedById String?
+  createdAt     DateTime    @default(now())
+  completedAt   DateTime?
+  cancelledAt   DateTime?
+
+  product     Product        @relation(fields: [productId], references: [id])
+  createdBy   User           @relation("BatchCreatedBy", fields: [createdById], references: [id])
+  completedBy User?          @relation("BatchCompletedBy", fields: [completedById], references: [id])
+  bomItems    BatchBomItem[]
+  movements   StockMovement[]
+  finished    FinishedStockMovement[]
+  shipmentLines ShipmentLine[]
+
+  @@index([status, createdAt])
+  @@index([productId])
+  @@index([code])
+}
+
+/// A batch's own copy of the BOM, so later BOM edits cannot alter a draft
+/// already in flight (D-06 / EC-07).
+model BatchBomItem {
+  id          String @id @default(uuid())
+  batchId     String
+  componentId String
+  qtyPerUnit  Int
+
+  batch     Batch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  component Component @relation(fields: [componentId], references: [id])
+
+  @@unique([batchId, componentId])
+}
+
+model FinishedStockMovement {
+  id             String               @id @default(uuid())
+  productId      String
+  batchId        String
+  /// Signed: BATCH_OUTPUT adds, SHIPMENT subtracts.
+  qty            Int
+  type           FinishedMovementType
+  shipmentLineId String?              @unique
+  reason         AdjustmentReason?
+  note           String?
+  createdById    String
+  createdAt      DateTime             @default(now())
+
+  product      Product       @relation(fields: [productId], references: [id])
+  batch        Batch         @relation(fields: [batchId], references: [id])
+  shipmentLine ShipmentLine? @relation(fields: [shipmentLineId], references: [id])
+  createdBy    User          @relation(fields: [createdById], references: [id])
+
+  @@index([batchId])
+  @@index([productId])
+}
+
+model Shipment {
+  id            String   @id @default(uuid())
+  code          String   @unique
+  distributorId String
+  shippedAt     DateTime
+  reference     String?
+  note          String?
+  createdById   String
+  createdAt     DateTime @default(now())
+
+  distributor Distributor    @relation(fields: [distributorId], references: [id])
+  createdBy   User           @relation(fields: [createdById], references: [id])
+  lines       ShipmentLine[]
+
+  @@index([distributorId, shippedAt])
+  @@index([code])
+}
+
+model ShipmentLine {
+  id         String @id @default(uuid())
+  shipmentId String
+  batchId    String
+  qty        Int
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id])
+  batch    Batch    @relation(fields: [batchId], references: [id])
+  movement FinishedStockMovement?
+
+  @@unique([shipmentId, batchId])
+}
+
+/// Gapless-in-practice sequence per prefix and year, incremented inside the
+/// writing transaction so a rollback also undoes the number (BFR-10).
+model Counter {
+  key   String @id
+  value Int
 }

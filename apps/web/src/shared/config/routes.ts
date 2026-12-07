@@ -16,12 +16,21 @@ export const ROUTES = {
   USERS: '/users',
 
   UNAUTHORIZED: '/unauthorized',
+
+  /** Developer reference for the primitive set. Absent in production. */
+  DESIGN: '/design',
 } as const;
 
 export type Route = (typeof ROUTES)[keyof typeof ROUTES];
 
-/** Reachable without a session cookie. */
-export const PUBLIC_ROUTES: readonly string[] = [ROUTES.LOGIN];
+/**
+ * Reachable without a session cookie. The design gallery joins this list only
+ * outside production, where the page itself 404s.
+ */
+export const PUBLIC_ROUTES: readonly string[] =
+  process.env.NODE_ENV === 'production'
+    ? [ROUTES.LOGIN]
+    : [ROUTES.LOGIN, ROUTES.DESIGN];
 
 /**
  * Reachable while mustChangePassword is true (FR-AUTH-02/06). Everything else

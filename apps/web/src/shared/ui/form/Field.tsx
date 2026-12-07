@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { type ReactNode } from 'react';
 
+import { Label } from '@/shared/ui/label';
 import { cn } from '@/shared/utils/cn';
 
 export interface FieldProps {
@@ -8,13 +9,15 @@ export interface FieldProps {
   hint?: string;
   error?: string;
   required?: boolean;
+  disabled?: boolean;
+  /** Styles the wrapper. Use inputClassName/triggerClassName for the control. */
   className?: string;
   children: ReactNode;
 }
 
 /**
  * Owns label, hint, error and vertical rhythm. Every typed field composes this,
- * so error styling and spacing are defined once.
+ * so spacing and error styling are defined exactly once.
  */
 export function Field({
   id,
@@ -22,24 +25,33 @@ export function Field({
   hint,
   error,
   required,
+  disabled,
   className,
   children,
 }: FieldProps) {
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
+    <div
+      data-slot="field"
+      data-disabled={disabled || undefined}
+      className={cn('group/field flex flex-col gap-1.5', className)}
+    >
       {label ? (
-        <label htmlFor={id} className="text-sm font-medium text-foreground">
+        <Label htmlFor={id}>
           {label}
           {required ? (
-            <span aria-hidden className="ml-0.5 text-destructive">
+            <span aria-hidden className="text-destructive">
               *
             </span>
           ) : null}
-        </label>
+        </Label>
       ) : null}
 
       {children}
 
+      {/*
+        Error replaces hint rather than stacking: two messages at once reads as
+        noise, and the error is always the more urgent of the two.
+      */}
       {error ? (
         <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
           {error}
@@ -53,11 +65,20 @@ export function Field({
   );
 }
 
-/** Shared wiring every typed field needs. */
+/** The aria wiring every control needs, derived from one id. */
 export function fieldAria(id: string, error?: string, hint?: string) {
   return {
     id,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': error ? `${id}-error` : hint ? `${id}-hint` : undefined,
   } as const;
+}
+
+/** Props every typed field accepts on top of its control's own. */
+export interface BaseFieldProps {
+  label?: string;
+  hint?: string;
+  error?: string;
+  required?: boolean;
+  className?: string;
 }

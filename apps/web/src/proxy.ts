@@ -26,7 +26,9 @@ export default function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (hasSession && isPublic) {
+  // Only the login page bounces a signed-in user away; the design gallery is
+  // reachable either way.
+  if (hasSession && pathname.startsWith(ROUTES.LOGIN)) {
     const url = request.nextUrl.clone();
     url.pathname = ROUTES.DASHBOARD;
     url.search = '';

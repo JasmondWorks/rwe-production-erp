@@ -1,7 +1,9 @@
 'use client';
 
-import { Alert, Button, InputField, SelectField } from '@/shared/ui';
+import { Controller } from 'react-hook-form';
+
 import { ROLE_LABELS } from '@/shared/config/roles';
+import { Alert, AlertDescription, Button, InputField, SelectField } from '@/shared/ui';
 
 import { useCreateUserForm } from '../model/useCreateUserForm';
 import { TemporaryPasswordNotice } from './TemporaryPasswordNotice';
@@ -13,7 +15,7 @@ const ROLE_OPTIONS = (['ADMIN', 'STORE', 'PRODUCTION'] as const).map((role) => (
 
 export function CreateUserForm() {
   const { form, onSubmit, isSubmitting, issued, dismissIssued } = useCreateUserForm();
-  const { register, formState } = form;
+  const { register, control, formState } = form;
 
   return (
     <div className="flex flex-col gap-4">
@@ -35,7 +37,9 @@ export function CreateUserForm() {
         className="flex flex-col gap-4"
       >
         {formState.errors.root?.message ? (
-          <Alert variant="error">{formState.errors.root.message}</Alert>
+          <Alert variant="destructive">
+            <AlertDescription>{formState.errors.root.message}</AlertDescription>
+          </Alert>
         ) : null}
 
         <InputField
@@ -53,12 +57,22 @@ export function CreateUserForm() {
           {...register('email')}
         />
 
-        <SelectField
-          label="Role"
-          required
-          options={ROLE_OPTIONS}
-          error={formState.errors.role?.message}
-          {...register('role')}
+        {/* SelectField exchanges a value, not a DOM event, so it needs a
+            Controller rather than register(). */}
+        <Controller
+          control={control}
+          name="role"
+          render={({ field, fieldState }) => (
+            <SelectField
+              label="Role"
+              required
+              options={ROLE_OPTIONS}
+              value={field.value}
+              onChange={field.onChange}
+              name={field.name}
+              error={fieldState.error?.message}
+            />
+          )}
         />
 
         <Button type="submit" isLoading={isSubmitting} className="self-start">

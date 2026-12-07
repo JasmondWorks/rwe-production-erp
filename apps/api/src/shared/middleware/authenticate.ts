@@ -7,6 +7,8 @@ import { UnauthenticatedError } from '../errors/index.js';
 
 interface SessionClaims {
   sub: string;
+  /** Must match the user's current tokenVersion, or the session is stale. */
+  tv: number;
 }
 
 /**
@@ -36,6 +38,7 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
       role: true,
       isActive: true,
       mustChangePassword: true,
+      tokenVersion: true,
     },
   });
 
@@ -43,6 +46,13 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
     return next(new UnauthenticatedError());
   }
 
-  req.user = user;
+  // A password change bumps tokenVersion, which retires every token issued
+  // before it — the piece a stateless JWT cannot do on its own.
+  if (claims.tv !== user.tokenVersion) {
+    return next(new UnauthenticatedError('SESSION_REVOKED', 'This session is no longer valid'));
+  }
+
+  const { tokenVersion: _tokenVersion, ...authUser } = user;
+  req.user = authUser;
   next();
 };

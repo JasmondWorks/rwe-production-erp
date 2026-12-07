@@ -120,9 +120,12 @@ export const usersService = {
 
     const temporaryPassword = generateTemporaryPassword();
 
+    // Bumping tokenVersion kicks the user out of any session they still have
+    // open — the point of a reset is that the old credential stops working.
     await usersRepository.update(id, {
       passwordHash: await hashPassword(temporaryPassword),
       mustChangePassword: true,
+      tokenVersion: { increment: 1 },
     });
 
     return { temporaryPassword };

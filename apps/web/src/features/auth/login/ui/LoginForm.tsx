@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, Button, InputField } from '@/shared/ui';
+import { Alert, AlertDescription, Button, InputField } from '@/shared/ui';
 
 import { useLoginForm } from '../model/useLoginForm';
 
@@ -11,6 +11,8 @@ export function LoginForm() {
   return (
     <form
       onSubmit={form.handleSubmit(onSubmit, (errors) => {
+        // A required field with no visible error slot otherwise just looks
+        // like a dead button.
         if (process.env.NODE_ENV !== 'production') {
           console.warn('validation failed:', errors);
         }
@@ -19,7 +21,9 @@ export function LoginForm() {
       className="flex w-full flex-col gap-4"
     >
       {formState.errors.root?.message ? (
-        <Alert variant="error">{formState.errors.root.message}</Alert>
+        <Alert variant="destructive">
+          <AlertDescription>{formState.errors.root.message}</AlertDescription>
+        </Alert>
       ) : null}
 
       <InputField

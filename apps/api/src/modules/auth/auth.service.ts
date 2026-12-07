@@ -8,8 +8,8 @@ import { authRepository } from './auth.repository.js';
 import { toUserResponse } from './auth.mapper.js';
 import type { ChangePasswordBody, LoginBody, UserResponse } from './dtos/index.js';
 
-function issueSessionToken(userId: string): string {
-  return jwt.sign({ sub: userId }, env.JWT_SECRET, {
+function issueSessionToken(userId: string, tokenVersion: number): string {
+  return jwt.sign({ sub: userId, tv: tokenVersion }, env.JWT_SECRET, {
     algorithm: 'HS256',
     expiresIn: SESSION_TTL_SECONDS,
   });
@@ -41,7 +41,7 @@ export const authService = {
 
     return {
       user: toUserResponse({ ...user, lastLoginAt: now }),
-      token: issueSessionToken(user.id),
+      token: issueSessionToken(user.id, user.tokenVersion),
     };
   },
 
@@ -55,9 +55,9 @@ export const authService = {
    * Clears mustChangePassword, which is what releases the password gate, and
    * issues a fresh session token so the user is not bounced back to login.
    *
-   * NOTE: a stateless JWT cannot be revoked, so the previous token stays valid
-   * until it expires. Invalidating other sessions on a password change needs a
-   * tokenVersion column on User checked in authenticate().
+   * Bumping tokenVersion retires every token issued before this change, so a
+   * session stolen earlier — or one left open on a lost device — stops working
+   * immediately rather than lingering until its 12-hour expiry.
    */
   async changePassword(
     userId: string,
@@ -75,11 +75,12 @@ export const authService = {
       );
     }
 
-    await authRepository.updatePassword(userId, {
+    const updated = await authRepository.updatePassword(userId, {
       passwordHash: await hashPassword(input.newPassword),
       mustChangePassword: false,
+      tokenVersion: { increment: 1 },
     });
 
-    return { token: issueSessionToken(userId) };
+    return { token: issueSessionToken(userId, updated.tokenVersion) };
   },
 };

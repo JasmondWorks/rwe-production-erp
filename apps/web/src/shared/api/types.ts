@@ -1,15 +1,12 @@
+import type { PageMeta } from '@/shared/types/pagination';
+
 /** The API's success envelope (API Contracts section 1). */
 export interface ApiEnvelope<T> {
   data: T;
   meta?: PageMeta;
 }
 
-export interface PageMeta {
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
-}
+export type { PageMeta, Paged } from '@/shared/types/pagination';
 
 export interface ApiErrorDetail {
   in?: string;
@@ -24,9 +21,4 @@ export interface ApiErrorBody {
     details?: ApiErrorDetail[];
     requestId?: string;
   };
-}
-
-export interface Paged<T> {
-  items: T[];
-  meta: PageMeta;
 }

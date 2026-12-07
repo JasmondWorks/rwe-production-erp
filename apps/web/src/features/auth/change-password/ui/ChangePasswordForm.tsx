@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, Button, InputField } from '@/shared/ui';
+import { Alert, AlertDescription, AlertTitle, Button, InputField } from '@/shared/ui';
 
 import { useChangePasswordForm } from '../model/useChangePasswordForm';
 
@@ -19,14 +19,19 @@ export function ChangePasswordForm({ isForced = false }: { isForced?: boolean })
       className="flex w-full flex-col gap-4"
     >
       {isForced ? (
-        <Alert variant="warning" title="Choose a new password">
-          Your account was set up with a temporary password. Pick your own before
-          continuing.
+        <Alert variant="warning">
+          <AlertTitle>Choose a new password</AlertTitle>
+          <AlertDescription>
+            Your account was set up with a temporary password. Pick your own before
+            continuing.
+          </AlertDescription>
         </Alert>
       ) : null}
 
       {formState.errors.root?.message ? (
-        <Alert variant="error">{formState.errors.root.message}</Alert>
+        <Alert variant="destructive">
+          <AlertDescription>{formState.errors.root.message}</AlertDescription>
+        </Alert>
       ) : null}
 
       <InputField
