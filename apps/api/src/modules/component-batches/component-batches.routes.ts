@@ -8,7 +8,12 @@ import { PERMISSIONS } from '@erp/contracts/shared/permissions';
 import { idParam } from '@erp/contracts/shared/schemas';
 
 import { componentBatchesController } from './component-batches.controller.js';
-import { adjustBatchBody, codeParam, listComponentBatchesQuery } from '@erp/contracts/modules/component-batches/dtos/index';
+import {
+  adjustBatchBody,
+  codeParam,
+  createComponentBatchBody,
+  listComponentBatchesQuery,
+} from '@erp/contracts/modules/component-batches/dtos/index';
 
 export const componentBatchesRoutes = Router();
 
@@ -20,6 +25,14 @@ componentBatchesRoutes.get(
   authorize(...PERMISSIONS.VIEW_STOCK),
   validate({ query: listComponentBatchesQuery }),
   componentBatchesController.list,
+);
+
+// Logging a bag into inventory is the storekeeper's job.
+componentBatchesRoutes.post(
+  '/',
+  authorize(...PERMISSIONS.RECEIPTS),
+  validate({ body: createComponentBatchBody }),
+  componentBatchesController.create,
 );
 
 // Before /:id, or "by-code" would be read as an id.

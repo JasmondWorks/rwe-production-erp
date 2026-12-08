@@ -43,6 +43,27 @@ export function useSelectableBatches(componentId: string | undefined) {
   );
 }
 
+export function useAddComponentBatch() {
+  const queryClient = useQueryClient();
+  const mutation = useServerActionMutation(actions.createComponentBatchAction, {
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: componentBatchKeys.root });
+      // On-hand is derived from the bags, so components and the dashboard
+      // both read stale numbers until they refetch.
+      queryClient.invalidateQueries({ queryKey: ["components"] });
+      queryClient.invalidateQueries({ queryKey: ["manufacturers"] });
+      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+
+  return {
+    addBatch: mutation.mutateAsync,
+    isAdding: mutation.isPending,
+    error: mutation.error?.message ?? null,
+  };
+}
+
 export function useAdjustComponentBatch() {
   const queryClient = useQueryClient();
   const mutation = useServerActionMutation(actions.adjustComponentBatchAction, {

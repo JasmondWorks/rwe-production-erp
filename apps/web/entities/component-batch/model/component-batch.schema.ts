@@ -1,13 +1,15 @@
 export {
-  componentBatchInput,
+  createComponentBatchBody as createComponentBatchSchema,
   listComponentBatchesQuery,
   adjustBatchBody as adjustBatchSchema,
   adjustmentReason,
+  partyRef,
 } from "@erp/contracts";
 
 export type {
-  ComponentBatchInput,
+  CreateComponentBatchBody as CreateComponentBatchValues,
   ListComponentBatchesQuery,
   AdjustBatchBody as AdjustBatchValues,
   ComponentBatchResponse as ComponentBatch,
+  PartyRef,
 } from "@erp/contracts";

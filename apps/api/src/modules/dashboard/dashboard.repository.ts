@@ -61,27 +61,27 @@ export const dashboardRepository = {
       FROM runs ORDER BY "startedAt" DESC NULLS LAST LIMIT ${limit}
     `,
 
-  recentDeliveries: (limit: number, db: Db = prisma) =>
+  /** The last bags logged in — each row is a label that was printed. */
+  recentIntake: (limit: number, db: Db = prisma) =>
     db.$queryRaw<
-      { id: string; code: string; supplierName: string; arrivalDate: Date; bagCount: number }[]
+      {
+        id: string;
+        code: string;
+        componentSku: string;
+        componentName: string;
+        manufacturerName: string;
+        qtyReceived: number;
+        arrivalDate: Date;
+      }[]
     >`
-      SELECT d."id", d."code", s."name" AS "supplierName", d."arrivalDate",
-             (SELECT COUNT(*) FROM "ComponentBatch" cb WHERE cb."deliveryId" = d."id")::int AS "bagCount"
-      FROM "Delivery" d
-      JOIN "Supplier" s ON s."id" = d."supplierId"
-      ORDER BY d."arrivalDate" DESC, d."code" DESC LIMIT ${limit}
-    `,
-
-  recentShipments: (limit: number, db: Db = prisma) =>
-    db.$queryRaw<
-      { id: string; code: string; distributorName: string; shippedAt: Date; totalQty: number }[]
-    >`
-      SELECT s."id", s."code", d."name" AS "distributorName", s."shippedAt",
-             COALESCE((SELECT SUM(sl."qty") FROM "ShipmentLine" sl
-                       WHERE sl."shipmentId" = s."id"), 0)::int AS "totalQty"
-      FROM "Shipment" s
-      JOIN "Distributor" d ON d."id" = s."distributorId"
-      ORDER BY s."shippedAt" DESC, s."code" DESC LIMIT ${limit}
+      SELECT cb."id", cb."code",
+             c."sku" AS "componentSku", c."name" AS "componentName",
+             m."name" AS "manufacturerName",
+             cb."qtyReceived", cb."arrivalDate"
+      FROM "ComponentBatch" cb
+      JOIN "Component" c ON c."id" = cb."componentId"
+      JOIN "Manufacturer" m ON m."id" = cb."manufacturerId"
+      ORDER BY cb."createdAt" DESC LIMIT ${limit}
     `,
 
   /** Finished goods per product, derived from the finished ledger. */

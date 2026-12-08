@@ -2,7 +2,7 @@
 
 import { useQueryState } from "nuqs";
 import { useState } from "react";
-import { ArrowRight, PackageSearch, Search, TriangleAlert } from "lucide-react";
+import { PackageSearch, Search, TriangleAlert } from "lucide-react";
 
 import { BatchCodeTag } from "@/entities/component-batch";
 import {
@@ -45,7 +45,7 @@ export default function Trace() {
         <H1 className="text-card-title">Trace</H1>
         <Muted>
           Enter a bag code (CB-…) to find every unit containing it, or a unit ID
-          (PB-…-A) to see what went into it and where it went.
+          (PB-…-A) to see exactly what went into it.
         </Muted>
       </div>
 
@@ -118,12 +118,6 @@ export default function Trace() {
               <span className="numeric text-text-2">
                 {subBatch.trace.subBatch.scrapQty} scrapped
               </span>
-              <span className="numeric text-text-2">
-                {subBatch.trace.subBatch.shippedQty} shipped
-              </span>
-              <span className="numeric text-text-1">
-                {subBatch.trace.subBatch.remaining} still here
-              </span>
             </div>
             <Muted>
               Closed by {subBatch.trace.subBatch.closedBy.name} ·{" "}
@@ -152,36 +146,12 @@ export default function Trace() {
                   Made by {entry.manufacturer.name}
                   {entry.lotRef ? ` · lot ${entry.lotRef}` : ""}
                   {entry.supplier ? ` · bought from ${entry.supplier.name}` : ""}
-                  {entry.delivery ? ` · ${entry.delivery.code}` : ""} · arrived{" "}
-                  {formatDate(entry.arrivalDate)}
+                  · arrived {formatDate(entry.arrivalDate)}
                 </Muted>
               </Card>
             ))}
           </div>
 
-          <div className="flex flex-col gap-2">
-            <H3>Where it went</H3>
-            {subBatch.trace.shipments.length === 0 ? (
-              <Card>
-                <Muted>Not shipped — every unit is still in your hands.</Muted>
-              </Card>
-            ) : (
-              subBatch.trace.shipments.map((shipment) => (
-                <Card key={shipment.shipmentId} className="gap-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-caption">{shipment.shipmentCode}</span>
-                    <ArrowRight className="size-3.5 text-text-3" aria-hidden />
-                    <span className="text-text-1">{shipment.distributor.name}</span>
-                    <span className="numeric ml-auto">{shipment.qty} units</span>
-                  </div>
-                  <Muted>
-                    {formatDate(shipment.shippedAt)}
-                    {shipment.reference ? ` · ${shipment.reference}` : ""}
-                  </Muted>
-                </Card>
-              ))
-            )}
-          </div>
         </div>
       ) : null}
 
@@ -203,8 +173,7 @@ export default function Trace() {
               Made by {bag.trace.bag.manufacturer.name}
               {bag.trace.bag.lotRef ? ` · lot ${bag.trace.bag.lotRef}` : ""}
               {bag.trace.bag.supplier ? ` · bought from ${bag.trace.bag.supplier.name}` : ""}
-              {bag.trace.bag.delivery ? ` · ${bag.trace.bag.delivery.code}` : ""} · arrived{" "}
-              {formatDate(bag.trace.bag.arrivalDate)}
+              {" "}· arrived {formatDate(bag.trace.bag.arrivalDate)}
             </Muted>
             <div className="flex flex-wrap gap-4 text-body-sm">
               <span className="numeric">{bag.trace.bag.qtyReceived.toLocaleString()} received</span>
@@ -217,24 +186,18 @@ export default function Trace() {
             </div>
           </Card>
 
-          <Alert variant={bag.trace.affectedDistributors.length > 0 ? "warning" : "default"}>
-            {bag.trace.affectedDistributors.length > 0 ? <TriangleAlert /> : null}
+          <Alert variant={bag.trace.subBatches.length > 0 ? "warning" : "default"}>
+            {bag.trace.subBatches.length > 0 ? <TriangleAlert /> : null}
             <AlertTitle>
               {bag.trace.subBatches.length} affected unit block(s) ·{" "}
-              {bag.trace.unshippedUnits.toLocaleString()} units still in your hands
+              {bag.trace.affectedUnits.toLocaleString()} units built from this bag
             </AlertTitle>
             <AlertDescription>
               <P>
-                {bag.trace.affectedDistributors.length === 0
-                  ? "Nothing containing this bag has shipped yet — a recall needs no outside contact."
-                  : "These distributors hold units containing this bag:"}
+                {bag.trace.subBatches.length === 0
+                  ? "Nothing has been built from this bag yet."
+                  : "Every unit in these blocks carries a part from this bag."}
               </P>
-              {bag.trace.affectedDistributors.map((distributor) => (
-                <P key={distributor.id} className="text-text-1">
-                  {distributor.name} —{" "}
-                  <span className="numeric">{distributor.unitsReceived}</span> units
-                </P>
-              ))}
             </AlertDescription>
           </Alert>
 
@@ -265,17 +228,6 @@ export default function Trace() {
                   <Muted>
                     Run {block.runCode} · closed {formatDate(block.closedAt)}
                   </Muted>
-                  {block.shipments.length === 0 ? (
-                    <Muted className="text-accent">Not shipped</Muted>
-                  ) : (
-                    block.shipments.map((shipment) => (
-                      <Muted key={shipment.shipmentId}>
-                        {shipment.shipmentCode} → {shipment.distributor.name} ·{" "}
-                        <span className="numeric">{shipment.qty}</span> units on{" "}
-                        {formatDate(shipment.shippedAt)}
-                      </Muted>
-                    ))
-                  )}
                 </Card>
               ))
             )}

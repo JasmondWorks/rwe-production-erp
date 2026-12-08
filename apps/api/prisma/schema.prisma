@@ -14,8 +14,8 @@
 //      UPDATE and DELETE at the database level; corrections are new rows.
 //
 // Traceability chain, traversable both ways with no inference:
-//   Manufacturer/Supplier -> Delivery -> ComponentBatch
-//     -> ProductionBatch -> ProductionSubBatch -> Shipment -> Distributor
+//   Manufacturer/Supplier -> ComponentBatch
+//     -> ProductionBatch -> ProductionSubBatch
 
 generator client {
   provider = "prisma-client-js"
@@ -48,7 +48,6 @@ enum ComponentMovementType {
 
 enum FinishedMovementType {
   PRODUCTION_OUTPUT
-  SHIPMENT
   ADJUSTMENT
 }
 
@@ -75,13 +74,11 @@ model User {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  deliveries        Delivery[]
   componentBatches  ComponentBatch[]
   movements         ComponentMovement[]
   finishedMovements FinishedMovement[]
-  batchesCreated    ProductionBatch[]     @relation("ProductionCreatedBy")
+  batchesCreated    ProductionBatch[]    @relation("ProductionCreatedBy")
   subBatchesClosed  ProductionSubBatch[]
-  shipments         Shipment[]
 
   @@index([role, isActive])
 }
@@ -133,24 +130,7 @@ model Supplier {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  deliveries       Delivery[]
   componentBatches ComponentBatch[]
-}
-
-/// Who receives finished products.
-model Distributor {
-  id          String   @id @default(uuid())
-  name        String   @unique
-  contactName String?
-  email       String?
-  phone       String?
-  address     String?
-  notes       String?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  shipments Shipment[]
 }
 
 /// A specific component type and value, e.g. "Ceramic capacitor 100nF 0402".
@@ -172,7 +152,7 @@ model Component {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  category         Category               @relation(fields: [categoryId], references: [id])
+  category         Category                @relation(fields: [categoryId], references: [id])
   bomItems         BomItem[]
   batchBomItems    ProductionBomItem[]
   componentBatches ComponentBatch[]
@@ -211,30 +191,8 @@ model BomItem {
 }
 
 // ---------------------------------------------------------------------------
-// Inbound: a delivery arrives, carrying one bag per component
+// Inbound: a bag is logged straight into inventory
 // ---------------------------------------------------------------------------
-
-/// One order arrival. Groups the bags that came in together so "what arrived on
-/// Tuesday" is answerable and the dates are entered once.
-model Delivery {
-  id            String   @id @default(uuid())
-  code          String   @unique
-  supplierId    String
-  reference     String?
-  /// When the shipment left the supplier — the front of the transit window.
-  departureDate DateTime?
-  arrivalDate   DateTime
-  note          String?
-  createdById   String
-  createdAt     DateTime @default(now())
-
-  supplier  Supplier         @relation(fields: [supplierId], references: [id])
-  createdBy User             @relation(fields: [createdById], references: [id])
-  batches   ComponentBatch[]
-
-  @@index([supplierId, arrivalDate])
-  @@index([code])
-}
 
 /// ONE PHYSICAL BAG. The unit of inventory.
 ///
@@ -242,12 +200,10 @@ model Delivery {
 /// recognisable at a glance (CB-2026-0042). `qtyRemaining` is the live figure
 /// drawn down by production; on-hand per component is the sum across batches.
 model ComponentBatch {
-  id             String   @id @default(uuid())
-  code           String   @unique
+  id             String    @id @default(uuid())
+  code           String    @unique
   componentId    String
   manufacturerId String
-  /// Null for an opening-balance or adjustment batch, which has no delivery.
-  deliveryId     String?
   supplierId     String?
   qtyReceived    Int
   qtyRemaining   Int
@@ -257,15 +213,14 @@ model ComponentBatch {
   arrivalDate    DateTime
   /// Captured now though hidden in the MVP UI: adding cost after go-live would
   /// mean a migration with no history behind it (Gaps, section 5).
-  unitCost       Decimal? @db.Decimal(14, 4)
-  currency       String?  @db.VarChar(3)
+  unitCost       Decimal?  @db.Decimal(14, 4)
+  currency       String?   @db.VarChar(3)
   note           String?
   createdById    String
-  createdAt      DateTime @default(now())
+  createdAt      DateTime  @default(now())
 
   component    Component    @relation(fields: [componentId], references: [id])
   manufacturer Manufacturer @relation(fields: [manufacturerId], references: [id])
-  delivery     Delivery?    @relation(fields: [deliveryId], references: [id])
   supplier     Supplier?    @relation(fields: [supplierId], references: [id])
   createdBy    User         @relation(fields: [createdById], references: [id])
 
@@ -274,7 +229,6 @@ model ComponentBatch {
 
   @@index([componentId, arrivalDate])
   @@index([manufacturerId])
-  @@index([deliveryId])
   @@index([code])
 }
 
@@ -383,24 +337,23 @@ model ProductionBatchSource {
 /// sub-batch snapshots the component batches in force, so the link from unit to
 /// bag is permanent even after the run moves on to a different bag.
 model ProductionSubBatch {
-  id          String   @id @default(uuid())
-  code        String   @unique
-  batchId     String
+  id         String   @id @default(uuid())
+  code       String   @unique
+  batchId    String
   /// Sequence within the run: 1 -> A, 2 -> B. Drives the code suffix.
-  sequence    Int
-  goodQty     Int
-  scrapQty    Int      @default(0)
-  note        String?
-  closedById  String
-  closedAt    DateTime @default(now())
+  sequence   Int
+  goodQty    Int
+  scrapQty   Int      @default(0)
+  note       String?
+  closedById String
+  closedAt   DateTime @default(now())
 
   batch    ProductionBatch @relation(fields: [batchId], references: [id])
   closedBy User            @relation(fields: [closedById], references: [id])
 
-  consumption   ComponentMovement[]
-  sources       ProductionSubBatchSource[]
-  finished      FinishedMovement[]
-  shipmentLines ShipmentLine[]
+  consumption ComponentMovement[]
+  sources     ProductionSubBatchSource[]
+  finished    FinishedMovement[]
 
   @@unique([batchId, sequence])
   @@index([code])
@@ -423,62 +376,22 @@ model ProductionSubBatchSource {
 
 /// Append-only ledger for finished goods, keyed on the sub-batch.
 model FinishedMovement {
-  id             String               @id @default(uuid())
-  productId      String
-  subBatchId     String
-  qty            Int
-  type           FinishedMovementType
-  shipmentLineId String?              @unique
-  reason         AdjustmentReason?
-  note           String?
-  createdById    String
-  createdAt      DateTime             @default(now())
+  id          String               @id @default(uuid())
+  productId   String
+  subBatchId  String
+  qty         Int
+  type        FinishedMovementType
+  reason      AdjustmentReason?
+  note        String?
+  createdById String
+  createdAt   DateTime             @default(now())
 
-  product      Product            @relation(fields: [productId], references: [id])
-  subBatch     ProductionSubBatch @relation(fields: [subBatchId], references: [id])
-  shipmentLine ShipmentLine?      @relation(fields: [shipmentLineId], references: [id])
-  createdBy    User               @relation(fields: [createdById], references: [id])
+  product   Product            @relation(fields: [productId], references: [id])
+  subBatch  ProductionSubBatch @relation(fields: [subBatchId], references: [id])
+  createdBy User               @relation(fields: [createdById], references: [id])
 
   @@index([subBatchId])
   @@index([productId])
-}
-
-// ---------------------------------------------------------------------------
-// Outbound
-// ---------------------------------------------------------------------------
-
-model Shipment {
-  id            String   @id @default(uuid())
-  code          String   @unique
-  distributorId String
-  shippedAt     DateTime
-  reference     String?
-  note          String?
-  createdById   String
-  createdAt     DateTime @default(now())
-
-  distributor Distributor    @relation(fields: [distributorId], references: [id])
-  createdBy   User           @relation(fields: [createdById], references: [id])
-  lines       ShipmentLine[]
-
-  @@index([distributorId, shippedAt])
-  @@index([code])
-}
-
-/// Lines reference a SUB-BATCH, not a run: the sub-batch code is the identity
-/// physically on the units being shipped.
-model ShipmentLine {
-  id         String @id @default(uuid())
-  shipmentId String
-  subBatchId String
-  qty        Int
-
-  shipment Shipment           @relation(fields: [shipmentId], references: [id])
-  subBatch ProductionSubBatch @relation(fields: [subBatchId], references: [id])
-  movement FinishedMovement?
-
-  @@unique([shipmentId, subBatchId])
-  @@index([subBatchId])
 }
 
 /// Gapless-in-practice sequence per prefix and year, incremented inside the

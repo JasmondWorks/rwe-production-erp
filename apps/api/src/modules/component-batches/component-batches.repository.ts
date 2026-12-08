@@ -15,8 +15,6 @@ export interface BatchRow {
   manufacturerName: string;
   supplierId: string | null;
   supplierName: string | null;
-  deliveryId: string | null;
-  deliveryCode: string | null;
   qtyReceived: number;
   qtyRemaining: number;
   lotRef: string | null;
@@ -33,14 +31,12 @@ const SELECT_BATCH = Prisma.sql`
     c."value" AS "componentValue", c."unit" AS "componentUnit",
     b."manufacturerId", m."name" AS "manufacturerName",
     b."supplierId", s."name" AS "supplierName",
-    b."deliveryId", d."code" AS "deliveryCode",
     b."qtyReceived", b."qtyRemaining", b."lotRef",
     b."departureDate", b."arrivalDate", b."note", b."createdAt"
   FROM "ComponentBatch" b
   JOIN "Component" c ON c."id" = b."componentId"
   JOIN "Manufacturer" m ON m."id" = b."manufacturerId"
   LEFT JOIN "Supplier" s ON s."id" = b."supplierId"
-  LEFT JOIN "Delivery" d ON d."id" = b."deliveryId"
 `;
 
 export const componentBatchesRepository = {
@@ -69,7 +65,6 @@ export const componentBatchesRepository = {
       componentId?: string;
       manufacturerId?: string;
       supplierId?: string;
-      deliveryId?: string;
       hasStock?: boolean;
       q?: string;
     },
@@ -86,7 +81,6 @@ export const componentBatchesRepository = {
       conditions.push(Prisma.sql`b."manufacturerId" = ${filters.manufacturerId}`);
     }
     if (filters.supplierId) conditions.push(Prisma.sql`b."supplierId" = ${filters.supplierId}`);
-    if (filters.deliveryId) conditions.push(Prisma.sql`b."deliveryId" = ${filters.deliveryId}`);
     if (filters.hasStock !== undefined) {
       conditions.push(
         filters.hasStock

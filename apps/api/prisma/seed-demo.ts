@@ -4,8 +4,8 @@
  * Builds the whole chain so the traceability story can be walked end to end
  * without clicking through every screen:
  *
- *   Manufacturer/Supplier -> Delivery -> ComponentBatch (bags)
- *     -> ProductionBatch -> SubBatch -> Shipment -> Distributor
+ *   Manufacturer/Supplier -> ComponentBatch (bags)
+ *     -> ProductionBatch -> SubBatch
  *
  * Calls the SERVICE layer, not the HTTP API, so it exercises the real business
  * rules (validation, code issuing, guarded draw-down, transactions) without
@@ -18,8 +18,7 @@
 import { prisma } from '../src/shared/db/prisma.js';
 import { categoriesService } from '../src/modules/categories/categories.service.js';
 import { componentsService } from '../src/modules/components/components.service.js';
-import { deliveriesService } from '../src/modules/deliveries/deliveries.service.js';
-import { distributorsService } from '../src/modules/distributors/distributors.service.js';
+import { componentBatchesService } from '../src/modules/component-batches/component-batches.service.js';
 import { manufacturersService } from '../src/modules/manufacturers/manufacturers.service.js';
 import { productsService } from '../src/modules/products/products.service.js';
 import { suppliersService } from '../src/modules/suppliers/suppliers.service.js';
@@ -46,12 +45,12 @@ async function main(): Promise<void> {
   console.log('Clearing domain data (users and counters are kept)…');
   await prisma.$executeRawUnsafe(`
     TRUNCATE
-      "ShipmentLine", "Shipment", "FinishedMovement",
+      "FinishedMovement",
       "ProductionSubBatchSource", "ProductionSubBatch",
       "ProductionBatchSource", "ProductionBomItem", "ProductionBatch",
-      "ComponentMovement", "ComponentBatch", "Delivery",
+      "ComponentMovement", "ComponentBatch",
       "BomItem", "Component", "Category",
-      "Manufacturer", "Supplier", "Distributor", "Product"
+      "Manufacturer", "Supplier", "Product"
     CASCADE
   `);
 
@@ -92,12 +91,6 @@ async function main(): Promise<void> {
     contactName: 'Adaeze Okonkwo',
     phone: '+234 801 234 5678',
   });
-  const distributor = await distributorsService.create({
-    name: 'Lagos Electronics Distribution',
-    contactName: 'Tunde Bakare',
-    address: '14 Awolowo Road, Ikoyi, Lagos',
-  });
-
   console.log('Creating components…');
   const cap100n = await componentsService.create({
     sku: 'CAP-100N-0402',
@@ -152,50 +145,40 @@ async function main(): Promise<void> {
     ],
   });
 
-  // ---- inbound: two deliveries, several bags each -------------------------
-  console.log('Recording deliveries…');
+  // ---- inbound: bags logged straight into inventory ----------------------
+  console.log('Logging bags into inventory…');
 
   // Deliberately several bags of the SAME component from DIFFERENT
   // manufacturers — the case that makes bag-level identity necessary.
-  const firstDelivery = await deliveriesService.create(
-    {
-      supplierId: lcsc.id,
-      reference: 'DN-48213',
-      departureDate: daysAgo(21),
-      arrivalDate: daysAgo(14),
-      note: 'Air freight, 4 cartons',
-      batches: [
-        { componentId: cap100n.id, manufacturerId: murata.id, qty: 5000, lotRef: 'DC2448' },
-        { componentId: cap100n.id, manufacturerId: samsung.id, qty: 3000, lotRef: 'SEM-9921' },
-        { componentId: cap10u.id, manufacturerId: murata.id, qty: 1200, lotRef: 'DC2451' },
-        { componentId: res10k.id, manufacturerId: yageo.id, qty: 10000, lotRef: 'YG-7781' },
-        { componentId: mcu.id, manufacturerId: st.id, qty: 250, lotRef: 'ST-2540' },
-      ],
-    },
-    actor,
-  );
+  const intake = [
+    { componentId: cap100n.id, manufacturer: { id: murata.id }, supplier: { id: lcsc.id },
+      qty: 5000, lotRef: 'DC2448', departureDate: daysAgo(21), arrivalDate: daysAgo(14) },
+    { componentId: cap100n.id, manufacturer: { id: samsung.id }, supplier: { id: lcsc.id },
+      qty: 3000, lotRef: 'SEM-9921', departureDate: daysAgo(21), arrivalDate: daysAgo(14) },
+    { componentId: cap10u.id, manufacturer: { id: murata.id }, supplier: { id: lcsc.id },
+      qty: 1200, lotRef: 'DC2451', departureDate: daysAgo(21), arrivalDate: daysAgo(14) },
+    { componentId: res10k.id, manufacturer: { id: yageo.id }, supplier: { id: lcsc.id },
+      qty: 10000, lotRef: 'YG-7781', departureDate: daysAgo(21), arrivalDate: daysAgo(14) },
+    { componentId: mcu.id, manufacturer: { id: st.id }, supplier: { id: lcsc.id },
+      qty: 250, lotRef: 'ST-2540', departureDate: daysAgo(21), arrivalDate: daysAgo(14) },
+    { componentId: cap100n.id, manufacturer: { id: murata.id }, supplier: { id: localVendor.id },
+      qty: 2000, lotRef: 'DC2509', arrivalDate: daysAgo(3) },
+    // A manufacturer typed rather than picked: created on the spot, which is
+    // the whole point of accepting a name here.
+    { componentId: mcu.id, manufacturer: { name: 'STMicroelectronics (Shenzhen)' },
+      supplier: { id: localVendor.id }, qty: 120, lotRef: 'ST-2602', arrivalDate: daysAgo(3) },
+  ];
 
-  const secondDelivery = await deliveriesService.create(
-    {
-      supplierId: localVendor.id,
-      reference: 'INV-2026-0912',
-      arrivalDate: daysAgo(3),
-      batches: [
-        { componentId: cap100n.id, manufacturerId: murata.id, qty: 2000, lotRef: 'DC2509' },
-        { componentId: mcu.id, manufacturerId: st.id, qty: 120, lotRef: 'ST-2602' },
-      ],
-    },
-    actor,
-  );
+  const bags = [];
+  for (const entry of intake) {
+    bags.push(await componentBatchesService.create(entry, actor));
+  }
 
-  // ---- report -------------------------------------------------------------
-  const detail = await deliveriesService.getDetail(firstDelivery.id);
-
-  console.log('\n--- Delivery 1 labels ---');
-  for (const bag of detail.batches) {
+  console.log('\n--- Printed labels ---');
+  for (const bag of bags) {
     console.log(
       `  ${bag.code}  ${bag.component.sku.padEnd(16)} ${(bag.component.value ?? '').padEnd(8)}` +
-        ` mfr=${bag.manufacturer.name.padEnd(26)} lot=${(bag.lotRef ?? '-').padEnd(10)} qty=${bag.qtyRemaining}`,
+        ` mfr=${bag.manufacturer.name.padEnd(30)} lot=${(bag.lotRef ?? '-').padEnd(10)} qty=${bag.qtyRemaining}`,
     );
   }
 
@@ -227,10 +210,8 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    `\nSeeded: 2 deliveries (${detail.code}, ${secondDelivery.code}), ` +
-      `${detail.batchCount + secondDelivery.batchCount} bags, 1 product with a 4-line BOM.`,
+    `\nSeeded: ${bags.length} bags, 1 product with a 4-line BOM.`,
   );
-  console.log('Distributor ready for shipments:', distributor.name);
 }
 
 main()

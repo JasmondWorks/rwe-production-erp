@@ -65,13 +65,6 @@ export {
 } from './modules/suppliers/dtos/index.js';
 
 export {
-  createDistributorBody,
-  updateDistributorBody,
-  type CreateDistributorBody,
-  type UpdateDistributorBody,
-} from './modules/distributors/dtos/index.js';
-
-export {
   createComponentBody,
   updateComponentBody,
   listComponentsQuery,
@@ -98,28 +91,17 @@ export {
 } from './modules/products/dtos/index.js';
 
 export {
-  componentBatchInput,
+  createComponentBatchBody,
   listComponentBatchesQuery,
   adjustBatchBody,
   adjustmentReason,
   componentBatchResponse,
   codeParam,
-  type ComponentBatchInput,
+  type CreateComponentBatchBody,
   type ListComponentBatchesQuery,
   type AdjustBatchBody,
   type ComponentBatchResponse,
 } from './modules/component-batches/dtos/index.js';
-
-export {
-  createDeliveryBody,
-  listDeliveriesQuery,
-  deliveryResponse,
-  deliveryDetailResponse,
-  type CreateDeliveryBody,
-  type ListDeliveriesQuery,
-  type DeliveryResponse,
-  type DeliveryDetailResponse,
-} from './modules/deliveries/dtos/index.js';
 
 export {
   productionStatus,
@@ -141,21 +123,6 @@ export {
   type SubBatchResponse,
   type SourceView,
 } from './modules/production/dtos/index.js';
-
-export {
-  createShipmentBody,
-  listShipmentsQuery,
-  shipmentResponse,
-  shipmentDetailResponse,
-  finishedStockQuery,
-  finishedStockRow,
-  type CreateShipmentBody,
-  type ListShipmentsQuery,
-  type ShipmentResponse,
-  type ShipmentDetailResponse,
-  type FinishedStockQuery,
-  type FinishedStockRow,
-} from './modules/shipments/dtos/index.js';
 
 export {
   traceCodeParam,
@@ -182,7 +149,9 @@ export {
   email,
   roleEnum,
   pageQuery,
+  partyRef,
   sortDir,
+  type PartyRef,
   type Role,
 } from './shared/schemas.js';
 

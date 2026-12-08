@@ -1,9 +1,9 @@
-import type { Prisma } from '@prisma/client';
-
 import { withSerializableTx } from '../../shared/db/transaction.js';
 import { ConflictError, NotFoundError } from '../../shared/errors/index.js';
 import { pageMeta, type PageMeta } from '../../shared/http/respond.js';
-import { CODE_PREFIX, issueCode, issueCodes } from '../../shared/utils/codes.js';
+import { CODE_PREFIX, issueCode } from '../../shared/utils/codes.js';
+import { manufacturersService } from '../manufacturers/manufacturers.service.js';
+import { suppliersService } from '../suppliers/suppliers.service.js';
 import type { AuthUser } from '../../types/express.js';
 
 import {
@@ -12,8 +12,8 @@ import {
 } from './component-batches.repository.js';
 import type {
   AdjustBatchBody,
-  ComponentBatchInput,
   ComponentBatchResponse,
+  CreateComponentBatchBody,
   ListComponentBatchesQuery,
 } from '@erp/contracts/modules/component-batches/dtos/index';
 
@@ -32,10 +32,6 @@ function toBatchResponse(row: BatchRow): ComponentBatchResponse {
     supplier:
       row.supplierId && row.supplierName
         ? { id: row.supplierId, name: row.supplierName }
-        : null,
-    delivery:
-      row.deliveryId && row.deliveryCode
-        ? { id: row.deliveryId, code: row.deliveryCode }
         : null,
     qtyReceived: row.qtyReceived,
     qtyRemaining: row.qtyRemaining,
@@ -58,7 +54,6 @@ export const componentBatchesService = {
         componentId: query.componentId,
         manufacturerId: query.manufacturerId,
         supplierId: query.supplierId,
-        deliveryId: query.deliveryId,
         hasStock: query.hasStock,
         q: query.q,
       },
@@ -88,64 +83,64 @@ export const componentBatchesService = {
   },
 
   /**
-   * Creates the bags for a delivery. Caller owns the transaction, so the codes
-   * it mints roll back with everything else.
+   * Logs ONE physical bag into inventory — the whole intake flow.
    *
-   * Several bags of the SAME component in one delivery is normal and allowed —
-   * that is what "different components would be in bags" means in practice,
-   * and two bags of 100nF from different manufacturers must stay distinct.
+   * Manufacturer and supplier are resolved from a pick OR a typed name inside
+   * the same transaction, so a bag never lands referencing a party that failed
+   * to be created. The minted code is what gets printed and taped to the bag,
+   * which is why it is returned rather than just the id.
    */
-  async createForDelivery(
-    tx: Prisma.TransactionClient,
-    input: {
-      deliveryId: string;
-      supplierId: string;
-      departureDate: Date | null;
-      arrivalDate: Date;
-      batches: readonly ComponentBatchInput[];
-      userId: string;
-    },
-  ): Promise<string[]> {
-    // One counter update for the whole delivery rather than one per bag.
-    const codes = await issueCodes(tx, CODE_PREFIX.COMPONENT_BATCH, input.batches.length);
+  async create(
+    input: CreateComponentBatchBody,
+    user: AuthUser,
+  ): Promise<ComponentBatchResponse> {
+    const arrivalDate = input.arrivalDate ?? new Date();
+    const departureDate = input.departureDate ?? null;
 
-    const rows = input.batches.map((batch, index) => ({
-      code: codes[index]!,
-      componentId: batch.componentId,
-      manufacturerId: batch.manufacturerId,
-      deliveryId: input.deliveryId,
-      supplierId: input.supplierId,
-      qtyReceived: batch.qty,
-      qtyRemaining: batch.qty,
-      lotRef: batch.lotRef ?? null,
-      departureDate: input.departureDate,
-      arrivalDate: input.arrivalDate,
-      unitCost: batch.unitCost ?? null,
-      currency: batch.currency ?? null,
-      note: batch.note ?? null,
-      createdById: input.userId,
-    }));
+    const batchId = await withSerializableTx(async (tx) => {
+      const manufacturerId = await manufacturersService.resolveRef(input.manufacturer, tx);
+      const supplierId = input.supplier
+        ? await suppliersService.resolveRef(input.supplier, tx)
+        : null;
 
-    await componentBatchesRepository.insertMany(rows, tx);
+      const code = await issueCode(tx, CODE_PREFIX.COMPONENT_BATCH);
 
-    // The ledger needs the generated ids, which createMany does not return.
-    const created = await tx.componentBatch.findMany({
-      where: { code: { in: codes } },
-      select: { id: true, code: true, componentId: true, qtyReceived: true },
+      const created = await tx.componentBatch.create({
+        data: {
+          code,
+          componentId: input.componentId,
+          manufacturerId,
+          supplierId,
+          qtyReceived: input.qty,
+          qtyRemaining: input.qty,
+          lotRef: input.lotRef ?? null,
+          departureDate,
+          arrivalDate,
+          unitCost: input.unitCost ?? null,
+          currency: input.currency ?? null,
+          note: input.note ?? null,
+          createdById: user.id,
+        },
+        select: { id: true, componentId: true },
+      });
+
+      await componentBatchesRepository.insertMovements(
+        [
+          {
+            componentId: created.componentId,
+            componentBatchId: created.id,
+            qty: input.qty,
+            type: 'RECEIPT' as const,
+            createdById: user.id,
+          },
+        ],
+        tx,
+      );
+
+      return created.id;
     });
 
-    await componentBatchesRepository.insertMovements(
-      created.map((batch) => ({
-        componentId: batch.componentId,
-        componentBatchId: batch.id,
-        qty: batch.qtyReceived,
-        type: 'RECEIPT' as const,
-        createdById: input.userId,
-      })),
-      tx,
-    );
-
-    return codes;
+    return this.getById(batchId);
   },
 
   /**

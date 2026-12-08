@@ -4,13 +4,8 @@ import * as React from "react";
 
 import { cn } from "@/shared/lib/utils";
 import { Button } from "./button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "./dialog";
-import { H3 } from "./typography";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./dialog";
+import { H2 } from "./typography";
 
 /**
  * THE modal. Owns the overlay, scroll container, radius, padding, the
@@ -74,13 +69,15 @@ export default function Modal({
         <DialogHeader>
           {title ? (
             <DialogTitle asChild>
-              <H3 className="text-card-title">{title}</H3>
+              <H2 className="text-card-title font-semibold">{title}</H2>
             </DialogTitle>
           ) : (
             // Radix warns without a title; keep it available to screen readers.
             <DialogTitle className="sr-only">Dialog</DialogTitle>
           )}
-          {subtitle ? <p className="text-body-sm text-text-2">{subtitle}</p> : null}
+          {subtitle ? (
+            <p className="text-body-sm text-text-2">{subtitle}</p>
+          ) : null}
         </DialogHeader>
 
         {children}

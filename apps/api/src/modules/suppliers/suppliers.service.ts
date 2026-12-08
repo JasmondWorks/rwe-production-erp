@@ -2,6 +2,9 @@ import type { Prisma } from '@prisma/client';
 
 import { ConflictError, NotFoundError } from '../../shared/errors/index.js';
 import { pageMeta, type PageMeta } from '../../shared/http/respond.js';
+import { prisma, type Db } from '../../shared/db/prisma.js';
+
+import type { PartyRef } from '@erp/contracts/shared/schemas';
 
 import type {
   CreateSupplierBody,
@@ -100,11 +103,29 @@ export const suppliersService = {
   },
 
   /** Throws unless the supplier exists and is active (INACTIVE_REFERENCE). */
-  async assertUsable(id: string): Promise<void> {
-    const supplier = await suppliersRepository.findById(id);
+  async assertUsable(id: string, db: Db = prisma): Promise<void> {
+    const supplier = await suppliersRepository.findById(id, db);
     if (!supplier) throw new NotFoundError('NOT_FOUND', 'No such supplier');
     if (!supplier.isActive) {
       throw new ConflictError('INACTIVE_REFERENCE', 'That supplier is deactivated');
     }
+  },
+
+  /**
+   * Turns a picked id or a typed name into a real supplier id, creating the
+   * supplier when the name is new. See manufacturersService.resolveRef — a
+   * typed name that already exists resolves to it rather than colliding.
+   */
+  async resolveRef(ref: PartyRef, db: Db = prisma): Promise<string> {
+    if ('id' in ref) {
+      await this.assertUsable(ref.id, db);
+      return ref.id;
+    }
+
+    const existing = await suppliersRepository.findByName(ref.name, db);
+    if (existing) return existing.id;
+
+    const created = await suppliersRepository.insert({ name: ref.name }, db);
+    return created.id;
   },
 };

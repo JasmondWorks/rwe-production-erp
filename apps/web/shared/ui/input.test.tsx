@@ -79,6 +79,70 @@ describe("Input", () => {
     expect(onCheckedChange).toHaveBeenCalledWith(true);
   });
 
+  /**
+   * The combobox is the one branch whose value channel is ambiguous by
+   * design: an option id when picked, raw text when typed. Both directions
+   * are tested because callers switch on exactly that difference.
+   */
+  describe("type=combobox", () => {
+    const options = [
+      { label: "Murata", value: "mfr-murata" },
+      { label: "Yageo", value: "mfr-yageo" },
+    ];
+
+    it("emits the option value when one is picked", async () => {
+      const onValueChange = vi.fn();
+      render(
+        <Input type="combobox" label="Manufacturer" options={options} onValueChange={onValueChange} />,
+      );
+
+      await userEvent.click(screen.getByRole("combobox", { name: /manufacturer/i }));
+      await userEvent.click(screen.getByRole("option", { name: "Yageo" }));
+
+      expect(onValueChange).toHaveBeenLastCalledWith("mfr-yageo");
+    });
+
+    it("emits raw text for a name that is not in the list", async () => {
+      const onValueChange = vi.fn();
+      render(
+        <Input type="combobox" label="Manufacturer" options={options} onValueChange={onValueChange} />,
+      );
+
+      await userEvent.type(
+        screen.getByRole("combobox", { name: /manufacturer/i }),
+        "Vishay",
+      );
+
+      expect(onValueChange).toHaveBeenLastCalledWith("Vishay");
+    });
+
+    it("says a typed name will be created", async () => {
+      render(<Input type="combobox" label="Manufacturer" options={options} />);
+      await userEvent.type(
+        screen.getByRole("combobox", { name: /manufacturer/i }),
+        "Vishay",
+      );
+      expect(screen.getByText(/will be added as a new entry/i)).toBeInTheDocument();
+    });
+
+    it("filters the list as you type and does not offer to create an exact match", async () => {
+      render(<Input type="combobox" label="Manufacturer" options={options} />);
+      await userEvent.type(
+        screen.getByRole("combobox", { name: /manufacturer/i }),
+        "Murata",
+      );
+
+      expect(screen.getByRole("option", { name: "Murata" })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: "Yageo" })).not.toBeInTheDocument();
+      expect(screen.queryByText(/will be added as a new entry/i)).not.toBeInTheDocument();
+    });
+
+    it("shows the picked option's label, not its id", () => {
+      render(<Input type="combobox" label="Manufacturer" options={options} value="mfr-murata" />);
+      expect(screen.getByRole("combobox", { name: /manufacturer/i })).toHaveValue("Murata");
+    });
+  });
+
   it("marks itself invalid for assistive tech", () => {
     render(<Input label="Quantity" aria-invalid />);
     expect(screen.getByLabelText(/quantity/i)).toHaveAttribute("aria-invalid", "true");

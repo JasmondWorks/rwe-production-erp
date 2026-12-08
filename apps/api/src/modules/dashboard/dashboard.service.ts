@@ -7,11 +7,10 @@ const RECENT_LIMIT = 5;
 
 export const dashboardService = {
   async summary(): Promise<DashboardResponse> {
-    const [lowStock, activeRuns, deliveries, shipments, finished] = await Promise.all([
+    const [lowStock, activeRuns, intake, finished] = await Promise.all([
       dashboardRepository.lowStock(LOW_STOCK_LIMIT),
       dashboardRepository.activeRuns(ACTIVE_RUN_LIMIT),
-      dashboardRepository.recentDeliveries(RECENT_LIMIT),
-      dashboardRepository.recentShipments(RECENT_LIMIT),
+      dashboardRepository.recentIntake(RECENT_LIMIT),
       dashboardRepository.finishedStock(),
     ]);
 
@@ -42,19 +41,14 @@ export const dashboardService = {
           startedAt: row.startedAt?.toISOString() ?? null,
         })),
       },
-      recentDeliveries: deliveries.map((row) => ({
+      recentIntake: intake.map((row) => ({
         id: row.id,
         code: row.code,
-        supplierName: row.supplierName,
+        componentSku: row.componentSku,
+        componentName: row.componentName,
+        manufacturerName: row.manufacturerName,
+        qtyReceived: row.qtyReceived,
         arrivalDate: row.arrivalDate.toISOString(),
-        bagCount: row.bagCount,
-      })),
-      recentShipments: shipments.map((row) => ({
-        id: row.id,
-        code: row.code,
-        distributorName: row.distributorName,
-        shippedAt: row.shippedAt.toISOString(),
-        totalQty: row.totalQty,
       })),
       finishedStock: finished,
     };

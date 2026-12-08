@@ -114,11 +114,11 @@ export default function Dashboard() {
             <Card className="gap-1">
               <CardHeader>
                 <H6>Recent arrivals</H6>
-                <Muted>Deliveries recorded</Muted>
+                <Muted>Bags logged in</Muted>
               </CardHeader>
               <CardContent>
                 <span className="numeric text-h3 text-text-1">
-                  {summary.recentDeliveries.length}
+                  {summary.recentIntake.length}
                 </span>
               </CardContent>
             </Card>
@@ -200,30 +200,32 @@ export default function Dashboard() {
 
             <Card>
               <div className="flex items-center justify-between">
-                <H3>Recent deliveries</H3>
+                <H3>Recently added to inventory</H3>
                 <Link
-                  href={ROUTES.DELIVERIES}
+                  href={ROUTES.STOCK}
                   className="text-caption text-accent underline-offset-4 hover:underline"
                 >
-                  All deliveries
+                  All stock
                 </Link>
               </div>
-              {summary.recentDeliveries.length === 0 ? (
-                <Muted>No deliveries recorded.</Muted>
+              {summary.recentIntake.length === 0 ? (
+                <Muted>Nothing logged in yet.</Muted>
               ) : (
                 <div className="flex flex-col gap-1">
-                  {summary.recentDeliveries.map((delivery) => (
+                  {summary.recentIntake.map((bag) => (
                     <Link
-                      key={delivery.id}
-                      href={`${ROUTES.DELIVERIES}/${delivery.id}`}
+                      key={bag.id}
+                      href={`${ROUTES.TRACE}?code=${encodeURIComponent(bag.code)}`}
                       className="flex flex-wrap items-center gap-2 rounded-md px-1 py-1 text-body-sm hover:bg-card-hover"
                     >
-                      <span className="font-mono text-caption text-text-1">
-                        {delivery.code}
+                      <span className="font-mono text-caption text-text-1">{bag.code}</span>
+                      <span className="text-text-2">
+                        {bag.componentSku} · {bag.manufacturerName}
                       </span>
-                      <span className="text-text-2">{delivery.supplierName}</span>
-                      <Muted className="ml-auto">{formatDate(delivery.arrivalDate)}</Muted>
-                      <span className="numeric text-text-2">{delivery.bagCount} bags</span>
+                      <Muted className="ml-auto">{formatDate(bag.arrivalDate)}</Muted>
+                      <span className="numeric text-text-2">
+                        {bag.qtyReceived.toLocaleString()}
+                      </span>
                     </Link>
                   ))}
                 </div>
@@ -234,10 +236,10 @@ export default function Dashboard() {
               <div className="flex items-center justify-between">
                 <H3>Finished goods</H3>
                 <Link
-                  href={ROUTES.SHIPMENTS}
+                  href={ROUTES.PRODUCTION}
                   className="text-caption text-accent underline-offset-4 hover:underline"
                 >
-                  Shipments
+                  Production
                 </Link>
               </div>
               {summary.finishedStock.length === 0 ? (

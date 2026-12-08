@@ -33,24 +33,19 @@ export const dashboardResponse = z.object({
       }),
     ),
   }),
-  recentDeliveries: z.array(
+  /** The last bags logged in, newest first — each one a printed label. */
+  recentIntake: z.array(
     z.object({
       id,
       code: z.string(),
-      supplierName: z.string(),
+      componentSku: z.string(),
+      componentName: z.string(),
+      manufacturerName: z.string(),
+      qtyReceived: z.number(),
       arrivalDate: dt,
-      bagCount: z.number(),
     }),
   ),
-  recentShipments: z.array(
-    z.object({
-      id,
-      code: z.string(),
-      distributorName: z.string(),
-      shippedAt: dt,
-      totalQty: z.number(),
-    }),
-  ),
+  /** What production has produced, by product, across all closed blocks. */
   finishedStock: z.array(
     z.object({
       productId: id,

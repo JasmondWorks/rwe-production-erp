@@ -4,31 +4,53 @@ import {
   boolQuery,
   dt,
   id,
+  notFuture,
   optionalText,
   pageQuery,
+  partyRef,
   qty,
   sortDir,
 } from '../../../shared/schemas.js';
 
-/** One bag as entered on the delivery form. */
-export const componentBatchInput = z
+/**
+ * Logging ONE physical bag into inventory — the whole intake flow.
+ *
+ * Manufacturer and supplier take a partyRef rather than an id, so a name that
+ * is not in the system yet is created as part of the same request instead of
+ * sending the user away to a master-data screen mid-count.
+ */
+export const createComponentBatchBody = z
   .object({
     componentId: id,
-    manufacturerId: id,
+    manufacturer: partyRef,
+    /** Who sold it to us. Unknown for an opening balance or a free sample. */
+    supplier: partyRef.optional(),
     qty,
     /** The manufacturer's own lot or date code, printed on the bag. */
     lotRef: optionalText(80),
+    departureDate: z.coerce.date().optional(),
+    /** Defaults to today when omitted. */
+    arrivalDate: z.coerce
+      .date()
+      .refine(notFuture, 'Arrival cannot be in the future')
+      .optional(),
     unitCost: z.number().nonnegative().max(1_000_000).optional(),
     currency: z.string().trim().length(3).toUpperCase().optional(),
     note: optionalText(500),
   })
-  .strict();
+  .strict()
+  .refine(
+    (v) =>
+      v.departureDate === undefined ||
+      v.arrivalDate === undefined ||
+      v.departureDate <= v.arrivalDate,
+    { path: ['departureDate'], message: 'Departure cannot be after arrival' },
+  );
 
 export const listComponentBatchesQuery = pageQuery.extend({
   componentId: id.optional(),
   manufacturerId: id.optional(),
   supplierId: id.optional(),
-  deliveryId: id.optional(),
   /** The production source picker only offers bags with stock left. */
   hasStock: boolQuery.optional(),
   q: z.string().trim().max(80).optional(),
@@ -82,7 +104,6 @@ export const componentBatchResponse = z.object({
   }),
   manufacturer: z.object({ id, name: z.string() }),
   supplier: z.object({ id, name: z.string() }).nullable(),
-  delivery: z.object({ id, code: z.string() }).nullable(),
   qtyReceived: z.number(),
   qtyRemaining: z.number(),
   qtyConsumed: z.number(),
@@ -94,7 +115,7 @@ export const componentBatchResponse = z.object({
   createdAt: dt,
 });
 
-export type ComponentBatchInput = z.infer<typeof componentBatchInput>;
+export type CreateComponentBatchBody = z.infer<typeof createComponentBatchBody>;
 export type ListComponentBatchesQuery = z.infer<typeof listComponentBatchesQuery>;
 export type AdjustBatchBody = z.infer<typeof adjustBatchBody>;
 export type ComponentBatchResponse = z.infer<typeof componentBatchResponse>;

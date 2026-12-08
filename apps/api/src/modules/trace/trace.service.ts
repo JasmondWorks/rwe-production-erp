@@ -7,11 +7,7 @@ import type {
   PartyTraceResponse,
   SubBatchTraceResponse,
 } from '@erp/contracts/modules/trace/dtos/index';
-import {
-  traceRepository,
-  type BagOriginRow,
-  type ShipmentDestinationRow,
-} from './trace.repository.js';
+import { traceRepository, type BagOriginRow } from './trace.repository.js';
 
 function toBagOrigin(row: BagOriginRow) {
   return {
@@ -28,60 +24,19 @@ function toBagOrigin(row: BagOriginRow) {
       row.supplierId && row.supplierName
         ? { id: row.supplierId, name: row.supplierName }
         : null,
-    delivery:
-      row.deliveryId && row.deliveryCode
-        ? {
-            id: row.deliveryId,
-            code: row.deliveryCode,
-            reference: row.deliveryReference,
-          }
-        : null,
     lotRef: row.lotRef,
     departureDate: row.departureDate?.toISOString() ?? null,
     arrivalDate: row.arrivalDate.toISOString(),
   };
 }
 
-const toDestination = (row: ShipmentDestinationRow) => ({
-  shipmentId: row.shipmentId,
-  shipmentCode: row.shipmentCode,
-  shippedAt: row.shippedAt.toISOString(),
-  reference: row.reference,
-  distributor: { id: row.distributorId, name: row.distributorName },
-  qty: row.qty,
-});
-
-/** Who received how many units, aggregated across shipments. */
-function aggregateDistributors(
-  rows: readonly ShipmentDestinationRow[],
-): { id: string; name: string; unitsReceived: number }[] {
-  const totals = new Map<string, { id: string; name: string; unitsReceived: number }>();
-
-  for (const row of rows) {
-    const existing = totals.get(row.distributorId);
-    if (existing) existing.unitsReceived += row.qty;
-    else {
-      totals.set(row.distributorId, {
-        id: row.distributorId,
-        name: row.distributorName,
-        unitsReceived: row.qty,
-      });
-    }
-  }
-
-  return [...totals.values()].sort((a, b) => b.unitsReceived - a.unitsReceived);
-}
-
 export const traceService = {
-  /** Backward and forward from one printed unit ID. */
+  /** Backward from one printed unit ID: exactly what went into it. */
   async subBatch(code: string): Promise<SubBatchTraceResponse> {
     const head = await traceRepository.subBatchHead(code);
     if (!head) throw new NotFoundError('NOT_FOUND', `No sub-batch with code ${code}`);
 
-    const [consumption, shipments] = await Promise.all([
-      traceRepository.consumptionForSubBatch(head.id),
-      traceRepository.shipmentsForSubBatches([head.id]),
-    ]);
+    const consumption = await traceRepository.consumptionForSubBatch(head.id);
 
     return {
       subBatch: {
@@ -93,8 +48,6 @@ export const traceService = {
         product: { id: head.productId, sku: head.productSku, name: head.productName },
         goodQty: head.goodQty,
         scrapQty: head.scrapQty,
-        shippedQty: head.shippedQty,
-        remaining: head.remaining,
         closedBy: { id: head.closedById, name: head.closedByName },
         closedAt: head.closedAt.toISOString(),
       },
@@ -102,33 +55,19 @@ export const traceService = {
         ...toBagOrigin(row),
         qtyConsumed: row.qtyConsumed,
       })),
-      shipments: shipments.map(toDestination),
     };
   },
 
   /**
-   * The recall query. Start from a bag, find every unit containing it and every
-   * distributor that received one.
-   *
-   * `unshippedUnits` is what is still in your own hands — the part of a recall
-   * you can act on without contacting anybody.
+   * The recall query. Start from a bag and find every unit block containing
+   * it — read from recorded rows, never inferred from allocation order, which
+   * is the whole reason bags are chosen explicitly.
    */
   async componentBatch(code: string): Promise<ComponentBatchTraceResponse> {
     const bag = await traceRepository.bagByCode(code);
     if (!bag) throw new NotFoundError('NOT_FOUND', `No component batch with code ${code}`);
 
     const subBatches = await traceRepository.subBatchesForBag(bag.componentBatchId);
-    const shipments = await traceRepository.shipmentsForSubBatches(
-      subBatches.map((subBatch) => subBatch.subBatchId),
-    );
-
-    const shippedBySubBatch = new Map<string, number>();
-    for (const shipment of shipments) {
-      shippedBySubBatch.set(
-        shipment.subBatchId,
-        (shippedBySubBatch.get(shipment.subBatchId) ?? 0) + shipment.qty,
-      );
-    }
 
     return {
       bag: {
@@ -149,16 +88,8 @@ export const traceService = {
         goodQty: subBatch.goodQty,
         qtyConsumed: subBatch.qtyConsumed,
         closedAt: subBatch.closedAt.toISOString(),
-        shipments: shipments
-          .filter((shipment) => shipment.subBatchId === subBatch.subBatchId)
-          .map(toDestination),
       })),
-      affectedDistributors: aggregateDistributors(shipments),
-      unshippedUnits: subBatches.reduce(
-        (total, subBatch) =>
-          total + Math.max(0, subBatch.goodQty - (shippedBySubBatch.get(subBatch.subBatchId) ?? 0)),
-        0,
-      ),
+      affectedUnits: subBatches.reduce((total, subBatch) => total + subBatch.goodQty, 0),
     };
   },
 
@@ -173,9 +104,6 @@ export const traceService = {
     const bagIds = bags.map((bag) => bag.componentBatchId);
 
     const links = await traceRepository.subBatchCodesForBags(bagIds);
-    const shipments = await traceRepository.shipmentsForSubBatches([
-      ...new Set(links.map((link) => link.subBatchId)),
-    ]);
 
     const codesByBag = new Map<string, string[]>();
     for (const link of links) {
@@ -194,7 +122,6 @@ export const traceService = {
         qtyRemaining: bag.qtyRemaining,
         subBatchCodes: codesByBag.get(bag.componentBatchId) ?? [],
       })),
-      affectedDistributors: aggregateDistributors(shipments),
     };
   },
 };

@@ -1,12 +1,33 @@
 # Electronics ERP
 
-Internal ERP tracking components from supplier, through assembly, to the
-distributor who receives the finished product. `docs/` holds the PRD, FRD,
-System Design Document, API Contracts and Gaps — **those documents are the
-authority**; this file summarises the parts that are easy to violate.
+Internal ERP tracking electronic components from the manufacturer and supplier
+they came from, through assembly, to the finished unit. `docs/` holds the PRD,
+FRD, System Design Document, API Contracts and Gaps — read them for background,
+but **where they disagree with this file, this file wins**: the system has been
+deliberately narrowed since they were written (see "Scope" below).
 
-Current state: **M0 Foundation** (monorepo, auth, user management). M1–M5 per
-the PRD release plan are not built.
+## Scope — two flows, and the master data they need
+
+Everything here exists to serve exactly two things:
+
+1. **Add to inventory.** One physical bag, carton or reel at a time, logged
+   with the component, manufacturer, supplier, quantity and dates. Saving mints
+   a printed code (`CB-2026-0042`) that is attached to the bag and is the only
+   identity it ever has.
+2. **Run a production batch.** Pick a product, then pick the exact bags each
+   BOM line draws from. Close out a sub-batch to mint ONE id (`PB-2026-0007-A`)
+   shared by every unit in it, with an immutable snapshot of which bag fed
+   which component.
+
+Around those sit the master-data screens they depend on — categories,
+components, manufacturers, suppliers, products with their BOM — plus stock,
+trace and a dashboard carrying **only** intake, low-stock, active-run and
+finished-output figures.
+
+**Deliberately removed, not missing:** shipments, shipment lines, distributors,
+and the `Delivery` wrapper that used to group several bags. The supplier now
+lives directly on the bag. Do not reintroduce any of them to "complete" a
+pattern — their absence is the design. Older `docs/` text still describes them.
 
 ## Layout
 
@@ -313,10 +334,27 @@ review is what protects them. A false positive is not a reason to weaken a
 rule before reading the flagged lines; `git commit --no-verify` bypasses a
 single commit.
 
+## Select-or-create parties
+
+Intake accepts a manufacturer or supplier as **either** a picked id **or** a
+typed name, because someone logging a bag with it in their hand must not be
+sent to a master-data screen mid-count. The contract is `partyRef` — a union of
+`{ id }` and `{ name }` — resolved by `manufacturersService.resolveRef` /
+`suppliersService.resolveRef` inside the intake transaction.
+
+A typed name that already exists **resolves to that row** rather than raising a
+duplicate error, matched case-insensitively. The user typed a name; they did not
+ask to create a second one.
+
+On the web side this is `type="combobox"` on the polymorphic `Input`. Its value
+channel is ambiguous by design: an option's value when picked, raw text when
+typed. `features/inventory/add-batch/model/usePartyField.ts` is the single place
+that resolves which, by looking the value up in the options it was given.
+
 ## Not yet built
 
-Master data, inventory/ledger, production batches, shipments, traceability and
-the dashboard cards. The Prisma schema holds **only** `User` — the remaining
-models in the System Design Document arrive with M1–M4. No tests yet; the spec
-calls for Vitest + Supertest against a real Postgres, and Playwright for three
-core flows.
+No integration tests — the spec calls for Vitest + Supertest against a real
+Postgres, and Playwright for the two core flows. `RUN_HAS_OUTPUT` is
+implemented but untested. Opening-balance CSV import is not built. Storybook
+stories exist and type-check but do not execute as tests
+(`@storybook/addon-vitest` is unwired).

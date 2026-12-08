@@ -124,6 +124,7 @@ export default function DesignSystem() {
 
   const [text, setText] = useState("");
   const [select, setSelect] = useState("COUNT_CORRECTION");
+  const [combobox, setCombobox] = useState("");
   const [radio, setRadio] = useState("INCREASE");
   const [checked, setChecked] = useState(false);
   const [switched, setSwitched] = useState(true);
@@ -259,6 +260,18 @@ export default function DesignSystem() {
               { label: "Damaged", value: "DAMAGED" },
               { label: "Lost", value: "LOST" },
               { label: "Found", value: "FOUND" },
+            ]}
+          />
+          <Input
+            label="Combobox (pick one, or type a new one)"
+            type="combobox"
+            value={combobox}
+            onValueChange={setCombobox}
+            placeholder="Murata, or a name not in the list"
+            options={[
+              { label: "Murata", value: "mfr-murata" },
+              { label: "Samsung Electro-Mechanics", value: "mfr-samsung" },
+              { label: "Yageo", value: "mfr-yageo" },
             ]}
           />
           <Input

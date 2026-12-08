@@ -4,6 +4,7 @@ import * as React from "react";
 import { Eye, EyeOff, Mail } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
+import { Check, ChevronDown } from "lucide-react";
 import { Checkbox } from "./checkbox";
 import { Label } from "./label";
 import { RadioGroup, RadioGroupItem } from "./radio-group";
@@ -158,6 +159,27 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       );
     }
 
+    // ---- combobox: pick one, or type a new one --------------------------
+    if (type === "combobox") {
+      return (
+        <ComboboxBranch
+          inputId={inputId}
+          label={label}
+          name={name}
+          disabled={disabled}
+          options={options ?? []}
+          value={value === undefined || value === null ? "" : String(value)}
+          placeholder={props.placeholder}
+          invalid={props["aria-invalid"]}
+          describedBy={props["aria-describedby"]}
+          className={className}
+          wrapperClassName={wrapperClassName}
+          onValueChange={onValueChange}
+          onChange={onChange}
+        />
+      );
+    }
+
     // ---- radio ---------------------------------------------------------
     if (type === "radio") {
       return (
@@ -272,3 +294,189 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     );
   },
 );
+
+/**
+ * Pick an existing option, or type one that does not exist yet.
+ *
+ * The value channel carries EITHER an option's `value` (picked) or the raw
+ * text (typed). Callers distinguish the two by looking the value up in their
+ * own options — which is exactly what the server needs to decide between
+ * referencing a row and creating one.
+ *
+ * Kept in this file deliberately: a control is a branch of Input, not a
+ * sibling component. This is the part of the branch worth its own function
+ * because it owns keyboard state.
+ */
+function ComboboxBranch({
+  inputId,
+  label,
+  name,
+  disabled,
+  options,
+  value,
+  placeholder,
+  invalid,
+  describedBy,
+  className,
+  wrapperClassName,
+  onValueChange,
+  onChange,
+}: {
+  inputId: string;
+  label?: string;
+  name?: string;
+  disabled?: boolean;
+  options: InputOption[];
+  value: string;
+  placeholder?: string;
+  invalid?: React.AriaAttributes["aria-invalid"];
+  describedBy?: string;
+  className?: string;
+  wrapperClassName?: string;
+  onValueChange?: (value: string) => void;
+  onChange?: React.ChangeEventHandler<HTMLInputElement>;
+}) {
+  const [isOpen, setIsOpen] = React.useState(false);
+  const [active, setActive] = React.useState(0);
+  /**
+   * What the user has typed. `null` means "not editing", so the box shows the
+   * resolved label of a picked option rather than its id.
+   */
+  const [query, setQuery] = React.useState<string | null>(null);
+
+  const picked = options.find((option) => option.value === value);
+  const text = query ?? picked?.label ?? value;
+
+  const matches = React.useMemo(() => {
+    const needle = text.trim().toLowerCase();
+    if (!needle) return options;
+    return options.filter((option) => option.label.toLowerCase().includes(needle));
+  }, [options, text]);
+
+  const exact = matches.some((option) => option.label.toLowerCase() === text.trim().toLowerCase());
+  const isNew = text.trim().length > 0 && !exact;
+
+  const emit = (next: string) => {
+    onValueChange?.(next);
+    onChange?.({
+      target: { name, value: next },
+    } as unknown as React.ChangeEvent<HTMLInputElement>);
+  };
+
+  const choose = (option: InputOption) => {
+    setQuery(null);
+    setIsOpen(false);
+    emit(option.value);
+  };
+
+  return (
+    <div className={cn("grid w-full items-center gap-1.5", wrapperClassName)}>
+      {label ? <Label htmlFor={inputId}>{label}</Label> : null}
+      <div className="relative">
+        <div className={cn(CONTROL_ROW, className)}>
+          <input
+            id={inputId}
+            name={name}
+            type="text"
+            disabled={disabled}
+            value={text}
+            placeholder={placeholder}
+            role="combobox"
+            aria-expanded={isOpen}
+            aria-controls={`${inputId}-listbox`}
+            aria-autocomplete="list"
+            aria-invalid={invalid}
+            aria-describedby={describedBy}
+            autoComplete="off"
+            onFocus={() => setIsOpen(true)}
+            // A click outside lands as blur; deferring lets a click on an
+            // option register before the list unmounts.
+            onBlur={() => window.setTimeout(() => setIsOpen(false), 120)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setActive(0);
+              setIsOpen(true);
+              emit(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                setIsOpen(true);
+                setActive((index) => Math.min(index + 1, matches.length - 1));
+              } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                setActive((index) => Math.max(index - 1, 0));
+              } else if (event.key === "Enter" && isOpen) {
+                const option = matches[active];
+                // Only intercept Enter when it would pick something, so a
+                // typed-new value still submits the form.
+                if (option) {
+                  event.preventDefault();
+                  choose(option);
+                }
+              } else if (event.key === "Escape") {
+                setIsOpen(false);
+              }
+            }}
+            className={BARE_INPUT}
+          />
+          <ChevronDown className="size-4 shrink-0 text-text-3" aria-hidden />
+        </div>
+
+        {isOpen ? (
+          <ul
+            id={`${inputId}-listbox`}
+            role="listbox"
+            className={cn(
+              "absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md",
+              "border border-card-line bg-surface py-1",
+            )}
+          >
+            {matches.map((option, index) => (
+              <li key={option.value}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={option.value === value}
+                  // onMouseDown, not onClick: blur fires first otherwise.
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    choose(option);
+                  }}
+                  onMouseEnter={() => setActive(index)}
+                  className={cn(
+                    "flex w-full items-center gap-2 px-3 py-2 text-left text-body-sm",
+                    index === active ? "bg-card-fill text-text-1" : "text-text-2",
+                  )}
+                >
+                  {option.value === value ? (
+                    <Check className="size-3.5 shrink-0 text-accent" aria-hidden />
+                  ) : (
+                    <span className="size-3.5 shrink-0" />
+                  )}
+                  {option.label}
+                </button>
+              </li>
+            ))}
+
+            {isNew ? (
+              <li
+                className={cn(
+                  "px-3 py-2 text-caption text-text-3",
+                  matches.length > 0 && "border-t border-card-line",
+                )}
+              >
+                <span className="text-accent">&ldquo;{text.trim()}&rdquo;</span> will be
+                added as a new entry
+              </li>
+            ) : null}
+
+            {matches.length === 0 && !isNew ? (
+              <li className="px-3 py-2 text-caption text-text-3">Nothing to pick yet</li>
+            ) : null}
+          </ul>
+        ) : null}
+      </div>
+    </div>
+  );
+}

@@ -3,6 +3,9 @@ import type { Manufacturer, Prisma } from '@prisma/client';
 import { ConflictError, NotFoundError } from '../../shared/errors/index.js';
 import { pageMeta, type PageMeta } from '../../shared/http/respond.js';
 
+import { prisma, type Db } from '../../shared/db/prisma.js';
+
+import type { PartyRef } from '@erp/contracts/shared/schemas';
 import type {
   CreateManufacturerBody,
   ListManufacturersQuery,
@@ -123,11 +126,32 @@ export const manufacturersService = {
     );
   },
 
-  async assertUsable(id: string): Promise<void> {
-    const row = await manufacturersRepository.findById(id);
+  async assertUsable(id: string, db: Db = prisma): Promise<void> {
+    const row = await manufacturersRepository.findById(id, db);
     if (!row) throw new NotFoundError('NOT_FOUND', 'No such manufacturer');
     if (!row.isActive) {
       throw new ConflictError('INACTIVE_REFERENCE', 'That manufacturer is deactivated');
     }
+  },
+
+  /**
+   * Turns a picked id or a typed name into a real manufacturer id, creating
+   * the manufacturer when the name is new.
+   *
+   * A typed name that already exists RESOLVES to it rather than colliding:
+   * someone logging a bag typed a name, they did not ask to create a
+   * duplicate, and names are matched case-insensitively for the same reason.
+   */
+  async resolveRef(ref: PartyRef, db: Db = prisma): Promise<string> {
+    if ('id' in ref) {
+      await this.assertUsable(ref.id, db);
+      return ref.id;
+    }
+
+    const existing = await manufacturersRepository.findByName(ref.name, db);
+    if (existing) return existing.id;
+
+    const created = await manufacturersRepository.insert({ name: ref.name }, db);
+    return created.id;
   },
 };

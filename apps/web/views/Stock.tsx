@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
+
 import { useState } from "react";
 import { useQueryState } from "nuqs";
-import { ScanLine } from "lucide-react";
+import { Plus, ScanLine } from "lucide-react";
 
 import {
   BatchCodeTag,
@@ -11,6 +13,7 @@ import {
   type ComponentBatch,
 } from "@/entities/component-batch";
 import { useAuth } from "@/shared/auth/AuthProvider";
+import { ROUTES } from "@/shared/config/routes";
 import { formatDate } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Badge } from "@/shared/ui/badge";
@@ -122,12 +125,22 @@ export default function Stock() {
 
   return (
     <section className="flex flex-col gap-6">
-      <div>
-        <H1 className="text-card-title">Stock</H1>
-        <Muted>
-          Every bag on the shelf. Search by the code printed on a label, or by
-          component SKU.
-        </Muted>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <H1 className="text-card-title">Stock</H1>
+          <Muted>
+            Every bag on the shelf. Search by the code printed on a label, or by
+            component SKU.
+          </Muted>
+        </div>
+        {canAdjust ? (
+          <Button asChild size="sm">
+            <Link href={ROUTES.INVENTORY_NEW}>
+              <Plus />
+              Add to inventory
+            </Link>
+          </Button>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap items-end gap-4">

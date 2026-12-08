@@ -36,4 +36,20 @@ export const uniqueBy =
     new Set(a.map(pick)).size === a.length;
 export const nonEmptyObject = (v: object) => Object.keys(v).length > 0;
 
+/**
+ * A reference to a master-data party that may not exist yet.
+ *
+ * Intake happens with a bag in hand, and a manufacturer missing from the list
+ * must not stop the person logging it — so `{ name }` creates the entity on
+ * the spot while `{ id }` picks an existing one. Both end up as a real row
+ * with a real id, because a finished unit has to trace back to a party, not
+ * to a string typed on a form.
+ */
+export const partyRef = z.union([
+  z.object({ id }).strict(),
+  z.object({ name: text(160) }).strict(),
+]);
+
+export type PartyRef = z.infer<typeof partyRef>;
+
 export type Role = z.infer<typeof roleEnum>;

@@ -2,14 +2,20 @@ export {
   componentBatchKeys,
   useComponentBatches,
   useSelectableBatches,
+  useAddComponentBatch,
   useAdjustComponentBatch,
   type AdjustInput,
 } from "./model/useComponentBatches";
 export { getComponentBatchByCodeAction } from "./api/component-batch.actions";
 export { BatchCodeTag } from "./ui/BatchCodeTag";
-export { adjustBatchSchema, adjustmentReason } from "./model/component-batch.schema";
+export {
+  adjustBatchSchema,
+  adjustmentReason,
+  createComponentBatchSchema,
+} from "./model/component-batch.schema";
 export type {
   ComponentBatch,
-  ComponentBatchInput,
+  CreateComponentBatchValues,
   AdjustBatchValues,
+  PartyRef,
 } from "./model/component-batch.schema";

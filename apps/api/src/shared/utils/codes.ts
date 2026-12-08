@@ -10,10 +10,8 @@ import { sequenceSuffix } from '../production/allocation.js';
  * same shape for consistency.
  */
 export const CODE_PREFIX = {
-  DELIVERY: 'DL',
   COMPONENT_BATCH: 'CB',
   PRODUCTION_BATCH: 'PB',
-  SHIPMENT: 'SH',
 } as const;
 
 export type CodePrefix = (typeof CODE_PREFIX)[keyof typeof CODE_PREFIX];

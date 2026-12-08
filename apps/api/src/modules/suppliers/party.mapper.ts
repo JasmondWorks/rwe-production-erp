@@ -1,9 +1,9 @@
-import type { Distributor, Supplier } from '@prisma/client';
+import type { Supplier } from '@prisma/client';
 
 import type { PartyResponse } from '@erp/contracts/modules/suppliers/dtos/index';
 
-/** Shared by both party modules — explicit mapping, never a spread. */
-export function toPartyResponse(party: Supplier | Distributor): PartyResponse {
+/** Explicit mapping, never a spread — a Prisma row is not a response. */
+export function toPartyResponse(party: Supplier): PartyResponse {
   return {
     id: party.id,
     name: party.name,

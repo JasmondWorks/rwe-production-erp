@@ -7,12 +7,10 @@ export const ROUTES = {
   CATEGORIES: "/categories",
   MANUFACTURERS: "/manufacturers",
   SUPPLIERS: "/suppliers",
-  DISTRIBUTORS: "/distributors",
   PRODUCTS: "/products",
-  DELIVERIES: "/deliveries",
+  INVENTORY_NEW: "/stock/new",
   STOCK: "/stock",
   PRODUCTION: "/production",
-  SHIPMENTS: "/shipments",
   TRACE: "/trace",
   USERS: "/users",
 

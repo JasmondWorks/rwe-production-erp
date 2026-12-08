@@ -7,6 +7,7 @@ import type { ApiResponse, Paged, QueryOptions } from "@/shared/api/types";
 import type {
   AdjustBatchValues,
   ComponentBatch,
+  CreateComponentBatchValues,
 } from "../model/component-batch.schema";
 
 export async function getComponentBatchesAction(query?: QueryOptions) {
@@ -27,6 +28,17 @@ export async function getComponentBatchesAction(query?: QueryOptions) {
     };
     return paged;
   }, "Could not load component batches");
+}
+
+/** Logs one physical bag into inventory. Returns it so the label can print. */
+export async function createComponentBatchAction(values: CreateComponentBatchValues) {
+  return withSafeAction(async () => {
+    const response = await apiClient<ApiResponse<{ batch: ComponentBatch }>>(
+      "/component-batches",
+      { method: "POST", body: values },
+    );
+    return response.data.batch;
+  }, "Could not add that bag to inventory");
 }
 
 export async function getComponentBatchByIdAction(id: string) {
