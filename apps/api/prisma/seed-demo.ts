@@ -80,7 +80,7 @@ async function main(): Promise<void> {
   const yageo = await manufacturersService.create({ name: 'Yageo' });
   const st = await manufacturersService.create({ name: 'STMicroelectronics' });
 
-  console.log('Creating suppliers and a distributor…');
+  console.log('Creating suppliers…');
   const lcsc = await suppliersService.create({
     name: 'LCSC Electronics',
     contactName: 'Wei Zhang',
