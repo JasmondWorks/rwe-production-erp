@@ -10,6 +10,7 @@ import {
   type ActiveSource,
   type BomLine,
 } from '../../shared/production/allocation.js';
+import { simulate } from '../../shared/production/simulation.js';
 import { CODE_PREFIX, issueCode, subBatchCode } from '../../shared/utils/codes.js';
 import type { AuthUser } from '../../types/express.js';
 import { componentBatchesRepository } from '../component-batches/component-batches.repository.js';
@@ -18,6 +19,9 @@ import { productsService } from '../products/products.service.js';
 
 import type {
   CloseSubBatchBody,
+  RollOverBody,
+  SimulateProductionBody,
+  SimulationResponse,
   ListProductionQuery,
   ProductionDetailResponse,
   ProductionResponse,
@@ -64,6 +68,10 @@ function toSourceView(row: SourceRow): SourceView {
     lotRef: row.lotRef,
     qtyRemaining: row.qtyRemaining,
     unitsAvailable: Math.floor(row.qtyRemaining / row.qtyPerUnit),
+    isRollOver: row.kind === 'ROLL_OVER',
+    // What a roll-over exists to absorb: pieces that cannot make a unit on
+    // their own. Zero once the bag can still build, or once it is truly empty.
+    strandedQty: row.qtyRemaining % row.qtyPerUnit,
   };
 }
 
@@ -104,12 +112,15 @@ export const productionService = {
     const row = await productionRepository.findRowById(id);
     if (!row) throw new NotFoundError('NOT_FOUND', 'No such production run');
 
-    const [snapshot, sources, subBatchRows, consumption] = await Promise.all([
-      productionRepository.bomSnapshot(id),
-      productionRepository.activeSources(id),
-      productionRepository.subBatches(id),
-      productionRepository.subBatchConsumption(id),
-    ]);
+    const [snapshot, sources, awaitingReplacement, subBatchRows, consumption, rollOverParts] =
+      await Promise.all([
+        productionRepository.bomSnapshot(id),
+        productionRepository.activeSources(id),
+        productionRepository.sourcesAwaitingReplacement(id),
+        productionRepository.subBatches(id),
+        productionRepository.subBatchConsumption(id),
+        productionRepository.rollOverPartsForRun(id),
+      ]);
 
     const bom = snapshot.map(toBomLine);
     const active = sources.map(toActiveSource);
@@ -128,10 +139,24 @@ export const productionService = {
         .map((entry) => ({
           componentId: entry.componentId,
           sku: entry.sku,
+          name: entry.name,
+          value: entry.value,
           componentBatchId: entry.componentBatchId,
           batchCode: entry.batchCode,
           manufacturer: entry.manufacturer,
           qtyConsumed: entry.qtyConsumed,
+          qtyDamaged: entry.qtyDamaged,
+          // A roll-over bag has no maker of its own, so without its parts the
+          // trace would stop at the bridge. Empty for an ordinary bag.
+          rollOverParts: rollOverParts
+            .filter((part) => part.rollOverId === entry.componentBatchId)
+            .map((part) => ({
+              componentBatchId: part.componentBatchId,
+              batchCode: part.batchCode,
+              manufacturer: part.manufacturer,
+              lotRef: part.lotRef,
+              qty: part.qty,
+            })),
         })),
     }));
 
@@ -140,9 +165,19 @@ export const productionService = {
       bomSnapshot: snapshot,
       activeSources: sources.map(toSourceView),
       maxUnitsNow: maxUnitsFor(bom, active),
-      exhaustedSources: sources
-        .filter((source) => source.qtyRemaining === 0)
-        .map(toSourceView),
+      /**
+       * Everything blocking the run, from both directions:
+       *
+       * - bags already superseded at close-out, whose component now has no
+       *   source at all — these have LEFT `activeSources`, so reading only
+       *   that list reported nothing to swap and hid the swap action entirely;
+       * - bags still active but holding less than one unit needs. Spent is not
+       *   the same as empty: 2 of a 6-per-unit part builds nothing.
+       */
+      exhaustedSources: [
+        ...awaitingReplacement,
+        ...sources.filter((source) => source.qtyRemaining < source.qtyPerUnit),
+      ].map(toSourceView),
       subBatches,
     };
   },
@@ -257,6 +292,25 @@ export const productionService = {
       const sourceRows = await productionRepository.activeSources(runId, tx);
       const bom = snapshot.map(toBomLine);
 
+      // Damage can only be recorded against a component this run actually
+      // draws, because the bag it comes out of is the run's own selection.
+      const damaged = input.damagedComponents ?? [];
+      const bomComponentIds = new Set(bom.map((line) => line.componentId));
+      const unknownDamaged = damaged.filter(
+        (entry) => !bomComponentIds.has(entry.componentId),
+      );
+      if (unknownDamaged.length > 0) {
+        const bySku = new Map(snapshot.map((line) => [line.componentId, line.sku]));
+        throw new ConflictError(
+          'SOURCE_NOT_ON_BOM',
+          `${unknownDamaged.length} damaged component(s) are not on this run's BOM`,
+          unknownDamaged.map((entry) => ({
+            message: `${bySku.get(entry.componentId) ?? entry.componentId} is not a component of this product`,
+            path: entry.componentId,
+          })),
+        );
+      }
+
       // Lock the bags in a fixed order so two runs competing for the same bags
       // cannot deadlock.
       const locked = await componentBatchesRepository.lockByIds(
@@ -272,14 +326,14 @@ export const productionService = {
         componentBatchId: row.componentBatchId,
         qtyRemaining: lockedById.get(row.componentBatchId) ?? 0,
       }));
+      const shortfalls = shortfallsFor(bom, active, units, damaged);
 
-      const shortfalls = shortfallsFor(bom, active, units);
       if (shortfalls.length > 0) {
         const byComponent = new Map(snapshot.map((line) => [line.componentId, line]));
         const byBatch = new Map(sourceRows.map((row) => [row.componentId, row]));
         throw new ConflictError(
           'INSUFFICIENT_BATCH_STOCK',
-          `The selected batches cannot cover ${units} unit(s). ` +
+          `The selected batches cannot cover ${units} unit(s) plus the damage recorded. ` +
             `Close out at most ${maxUnitsFor(bom, active) ?? 0}, or swap a batch.`,
           shortfalls.map((shortfall) => ({
             message:
@@ -292,7 +346,7 @@ export const productionService = {
         );
       }
 
-      const draws = drawsFor(bom, active, units);
+      const draws = drawsFor(bom, active, units, damaged);
 
       const sequence = await productionRepository.nextSubBatchSequence(runId, tx);
       const code = subBatchCode(run.code, sequence);
@@ -315,15 +369,34 @@ export const productionService = {
         await componentBatchesRepository.drawDown(draw.componentBatchId, draw.qty, tx);
       }
 
+      // Two kinds of movement out of the same bags: what became units, and
+      // what was written off. Keeping them apart is what lets a damage rate be
+      // read off the ledger per component.
       await componentBatchesRepository.insertMovements(
-        draws.map((draw) => ({
-          componentId: draw.componentId,
-          componentBatchId: draw.componentBatchId,
-          qty: -draw.qty,
-          type: 'PRODUCTION_USE' as const,
-          subBatchId: subBatch.id,
-          createdById: user.id,
-        })),
+        [
+          ...draws
+            .filter((draw) => draw.qtyForUnits > 0)
+            .map((draw) => ({
+              componentId: draw.componentId,
+              componentBatchId: draw.componentBatchId,
+              qty: -draw.qtyForUnits,
+              type: 'PRODUCTION_USE' as const,
+              subBatchId: subBatch.id,
+              createdById: user.id,
+            })),
+          ...draws
+            .filter((draw) => draw.qtyDamaged > 0)
+            .map((draw) => ({
+              componentId: draw.componentId,
+              componentBatchId: draw.componentBatchId,
+              qty: -draw.qtyDamaged,
+              type: 'ADJUSTMENT' as const,
+              reason: 'DAMAGED' as const,
+              subBatchId: subBatch.id,
+              note: `Damaged during ${code}`,
+              createdById: user.id,
+            })),
+        ],
         tx,
       );
 
@@ -333,7 +406,8 @@ export const productionService = {
           subBatchId: subBatch.id,
           componentId: draw.componentId,
           componentBatchId: draw.componentBatchId,
-          qtyConsumed: draw.qty,
+          qtyConsumed: draw.qtyForUnits,
+          qtyDamaged: draw.qtyDamaged,
         })),
         tx,
       );
@@ -355,13 +429,35 @@ export const productionService = {
 
       // Supersede whatever ran dry, so the run cannot continue on an empty bag
       // and the next step is visibly a swap.
-      const emptied = exhaustedAfter(active, draws);
+      const emptied = exhaustedAfter(bom, active, draws);
       if (emptied.length > 0) {
-        await productionRepository.supersedeSources(
+        const emptiedComponentIds = emptied.map((source) => source.componentId);
+
+        // Read the queued bags BEFORE superseding: supersedeSources is what
+        // clears these rows from the active set, and afterwards there is
+        // nothing left to read the queue from.
+        const queued = await productionRepository.queuedNextFor(
           runId,
-          emptied.map((source) => source.componentId),
+          emptiedComponentIds,
           tx,
         );
+
+        await productionRepository.supersedeSources(runId, emptiedComponentIds, tx);
+
+        // A roll-over is consumed whole by this one sub-batch, so the run
+        // moves straight onto the bag that topped it up. Without this the run
+        // would sit on a spent bridge waiting for a swap the operator already
+        // decided on when they rolled over.
+        if (queued.length > 0) {
+          await productionRepository.insertSources(
+            queued.map((row) => ({
+              batchId: runId,
+              componentId: row.componentId,
+              componentBatchId: row.queuedNextBatchId!,
+            })),
+            tx,
+          );
+        }
       }
 
       if (input.endRun) {
@@ -423,6 +519,279 @@ export const productionService = {
     });
 
     return this.getDetail(runId);
+  },
+
+  /**
+   * Bridges a bag change so the tail is not stranded.
+   *
+   * The bag in force holds something, but less than one unit needs. Rather
+   * than leave those pieces on the shelf forever — which is what happens when
+   * a run simply swaps to a fresh bag — they are combined with a top-up from
+   * the replacement into a small bag holding EXACTLY one unit's worth.
+   *
+   * That bag then feeds exactly one unit, so the tail's pieces end up in one
+   * identifiable unit instead of being smeared across a whole sub-batch. A
+   * recall on the old bag implicates that single unit and nothing else.
+   *
+   * The replacement is queued on the roll-over source, so closing out the one
+   * unit moves the run onto it automatically. Two manual swaps for one bag
+   * change would be an invitation to leave a run stranded on an empty bridge.
+   */
+  async rollOver(
+    runId: string,
+    input: RollOverBody,
+    user: AuthUser,
+  ): Promise<ProductionDetailResponse> {
+    await withSerializableTx(async (tx) => {
+      const run = await productionRepository.lockById(runId, tx);
+      if (!run) throw new NotFoundError('NOT_FOUND', 'No such production run');
+      if (run.status !== 'IN_PROGRESS') {
+        throw new ConflictError(
+          'RUN_NOT_IN_PROGRESS',
+          `This run is ${run.status.toLowerCase()} and cannot roll a batch over`,
+        );
+      }
+
+      const snapshot = await productionRepository.bomSnapshot(runId, tx);
+      const line = snapshot.find((item) => item.componentId === input.componentId);
+      if (!line) {
+        throw new ConflictError(
+          'SOURCE_NOT_ON_BOM',
+          'That component is not on this run\'s BOM',
+        );
+      }
+
+      // The spent bag may be in either list. Closing a sub-batch supersedes a
+      // bag the moment it can no longer build, so by the time anyone rolls
+      // over it has usually LEFT the active set — looking only there would
+      // reject exactly the case this exists for.
+      const [activeRows, awaitingRows] = await Promise.all([
+        productionRepository.activeSources(runId, tx),
+        productionRepository.sourcesAwaitingReplacement(runId, tx),
+      ]);
+      const current =
+        activeRows.find((row) => row.componentId === input.componentId) ??
+        awaitingRows.find((row) => row.componentId === input.componentId);
+      if (!current) {
+        throw new ConflictError(
+          'NO_ACTIVE_BATCH',
+          'That component has no bag on this run to roll over from',
+        );
+      }
+      if (current.kind === 'ROLL_OVER') {
+        throw new ConflictError(
+          'ALREADY_ROLLED_OVER',
+          'The bag in force is already a roll-over. Close it out before rolling over again.',
+        );
+      }
+      if (current.componentBatchId === input.replacementBatchId) {
+        throw new ConflictError(
+          'SAME_BATCH',
+          'The replacement must be a different bag from the one running out',
+        );
+      }
+
+      // Lock both bags in id order, as every other path does, so two runs
+      // competing for the same replacement cannot deadlock.
+      const locked = await componentBatchesRepository.lockByIds(
+        [current.componentBatchId, input.replacementBatchId],
+        tx,
+      );
+      const byId = new Map(locked.map((row) => [row.id, row]));
+      const tailRow = byId.get(current.componentBatchId);
+      const replacementRow = byId.get(input.replacementBatchId);
+
+      if (!replacementRow) {
+        throw new NotFoundError('BATCH_NOT_FOUND', 'No such replacement batch');
+      }
+      if (replacementRow.componentId !== input.componentId) {
+        throw new ConflictError(
+          'BATCH_COMPONENT_MISMATCH',
+          'The replacement bag holds a different component',
+        );
+      }
+
+      const tail = tailRow?.qtyRemaining ?? 0;
+      if (tail === 0) {
+        throw new ConflictError(
+          'NOTHING_TO_ROLL_OVER',
+          'That bag is empty — swap the replacement in directly, there is no tail to carry',
+        );
+      }
+      if (tail >= line.qtyPerUnit) {
+        throw new ConflictError(
+          'BATCH_NOT_SPENT',
+          `That bag still holds ${tail}, enough for another unit. Close out the units it covers first.`,
+        );
+      }
+
+      const topUp = line.qtyPerUnit - tail;
+      if (replacementRow.qtyRemaining < topUp) {
+        throw new ConflictError(
+          'INSUFFICIENT_BATCH_STOCK',
+          `The replacement holds ${replacementRow.qtyRemaining}, and ${topUp} is needed to complete one unit`,
+        );
+      }
+
+      // Both parents give up their pieces; the bridge receives exactly one
+      // unit's worth. Stock is conserved, and the ledger says so.
+      await componentBatchesRepository.drawDown(current.componentBatchId, tail, tx);
+      await componentBatchesRepository.drawDown(input.replacementBatchId, topUp, tx);
+
+      const code = await issueCode(tx, CODE_PREFIX.ROLL_OVER);
+      const rollOver = await componentBatchesRepository.insertRollOver(
+        {
+          code,
+          componentId: input.componentId,
+          // No single maker or seller: the parts rows carry that truth, and
+          // inventing one here would be a lie printed on a label.
+          qtyReceived: line.qtyPerUnit,
+          qtyRemaining: line.qtyPerUnit,
+          arrivalDate: new Date(),
+          note: `Rolled over from ${current.batchCode} (${tail}) topped up from the replacement (${topUp})`,
+          createdById: user.id,
+        },
+        tx,
+      );
+
+      await componentBatchesRepository.insertParts(
+        [
+          { rollOverId: rollOver.id, sourceBatchId: current.componentBatchId, qty: tail },
+          { rollOverId: rollOver.id, sourceBatchId: input.replacementBatchId, qty: topUp },
+        ],
+        tx,
+      );
+
+      await componentBatchesRepository.insertMovements(
+        [
+          {
+            componentId: input.componentId,
+            componentBatchId: current.componentBatchId,
+            qty: -tail,
+            type: 'ROLL_OVER' as const,
+            note: `Tail rolled into ${code}`,
+            createdById: user.id,
+          },
+          {
+            componentId: input.componentId,
+            componentBatchId: input.replacementBatchId,
+            qty: -topUp,
+            type: 'ROLL_OVER' as const,
+            note: `Topped up ${code}`,
+            createdById: user.id,
+          },
+          {
+            componentId: input.componentId,
+            componentBatchId: rollOver.id,
+            qty: line.qtyPerUnit,
+            type: 'ROLL_OVER' as const,
+            note: `Built from ${current.batchCode} and the replacement`,
+            createdById: user.id,
+          },
+        ],
+        tx,
+      );
+
+      // Supersede before inserting: the partial unique index allows exactly
+      // one active bag per component.
+      await productionRepository.supersedeSources(runId, [input.componentId], tx);
+      await productionRepository.insertSources(
+        [
+          {
+            batchId: runId,
+            componentId: input.componentId,
+            componentBatchId: rollOver.id,
+            queuedNextBatchId: input.replacementBatchId,
+          },
+        ],
+        tx,
+      );
+    });
+
+    return this.getDetail(runId);
+  },
+
+  /**
+   * A what-if across several products at once: can the shelf cover the lot?
+   *
+   * Read-only, and deliberately NOT a per-product calculation repeated. The
+   * question that matters is competition — a component feeding three products
+   * in the plan has one pool of stock, and three independently-cheerful
+   * answers would add up to a plan that cannot be built.
+   */
+  async simulate(input: SimulateProductionBody): Promise<SimulationResponse> {
+    const productIds = input.items.map((item) => item.productId);
+
+    const [bomRows, stockRows, products] = await Promise.all([
+      productionRepository.bomsForProducts(productIds),
+      productionRepository.shelfStock(),
+      productionRepository.productNames(productIds),
+    ]);
+
+    const known = new Set(products.map((product) => product.id));
+    const missing = productIds.filter((productId) => !known.has(productId));
+    if (missing.length > 0) {
+      throw new NotFoundError('NOT_FOUND', `${missing.length} product(s) do not exist`);
+    }
+
+    const boms = productIds.map((productId) => ({
+      productId,
+      lines: bomRows
+        .filter((row) => row.productId === productId)
+        .map((row) => ({ componentId: row.componentId, qtyPerUnit: row.qtyPerUnit })),
+    }));
+
+    const stock = stockRows.map((row) => ({
+      componentId: row.componentId,
+      onHand: row.onHand,
+      bagSizes: row.bagSizes,
+    }));
+
+    const result = simulate(
+      input.items.map((item) => ({ productId: item.productId, qty: item.qty })),
+      boms,
+      stock,
+    );
+
+    const componentNames = await productionRepository.componentNames(
+      result.demand.map((entry) => entry.componentId),
+    );
+    const nameById = new Map(componentNames.map((row) => [row.id, row]));
+    const activeById = new Map(stockRows.map((row) => [row.componentId, row.onActiveRuns]));
+    const productById = new Map(products.map((product) => [product.id, product]));
+
+    const decorate = (entry: (typeof result.demand)[number]) => {
+      const component = nameById.get(entry.componentId);
+      return {
+        ...entry,
+        sku: component?.sku ?? entry.componentId,
+        name: component?.name ?? 'Unknown component',
+        value: component?.value ?? null,
+        unit: component?.unit ?? 'pcs',
+        onActiveRuns: activeById.get(entry.componentId) ?? 0,
+      };
+    };
+
+    const demand = result.demand.map(decorate);
+
+    return {
+      feasible: result.feasible,
+      shortfalls: result.shortfalls.map(decorate),
+      demand,
+      products: result.products.map((product) => {
+        const named = productById.get(product.productId);
+        return {
+          productId: product.productId,
+          sku: named?.sku ?? product.productId,
+          name: named?.name ?? 'Unknown product',
+          qtyRequested: product.qtyRequested,
+          qtyIfAlone: product.qtyIfAlone,
+          hasBom: (boms.find((bom) => bom.productId === product.productId)?.lines.length ?? 0) > 0,
+        };
+      }),
+      maxWholePlanRepeats: result.maxWholePlanRepeats,
+      hasActiveRunOverlap: demand.some((entry) => entry.onActiveRuns > 0),
+    };
   },
 
   /** Ends a run without further output. Any unsold output keeps its sub-batch. */

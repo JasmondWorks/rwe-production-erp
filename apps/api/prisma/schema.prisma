@@ -44,6 +44,19 @@ enum ComponentMovementType {
   RECEIPT
   PRODUCTION_USE
   ADJUSTMENT
+  /// Moving pieces between bags to bridge a bag change. Not a correction and
+  /// not consumption: the stock still exists, it is just in a different bag.
+  ROLL_OVER
+}
+
+enum BatchKind {
+  /// One physical bag as received from a supplier.
+  STANDARD
+  /// A small bridging bag built from the tail of a spent bag topped up from
+  /// its replacement, holding exactly one unit's worth. Consumed whole, by one
+  /// sub-batch, so the pieces from the tail land in exactly one identifiable
+  /// unit.
+  ROLL_OVER
 }
 
 enum FinishedMovementType {
@@ -203,6 +216,10 @@ model ComponentBatch {
   id             String    @id @default(uuid())
   code           String    @unique
   componentId    String
+  /// A roll-over bag has no single maker — its parents carry that truth — and
+  /// it must never be picked as an ordinary source, so the kind is read
+  /// wherever a bag is offered for selection.
+  kind           BatchKind @default(STANDARD)
   /// Optional: who made the part is not always known at intake, and a bag
   /// must never be blocked from being logged over a fact nobody has.
   manufacturerId String?
@@ -228,10 +245,33 @@ model ComponentBatch {
 
   movements ComponentMovement[]
   sources   ProductionBatchSource[]
+  /// What this bag was built from, when it is a roll-over.
+  parts     ComponentBatchPart[] @relation("RollOverParts")
+  /// Roll-over bags this bag has contributed pieces to.
+  pouredInto ComponentBatchPart[] @relation("SourceParts")
+  queuedBy   ProductionBatchSource[] @relation("QueuedNext")
 
   @@index([componentId, arrivalDate])
   @@index([manufacturerId])
   @@index([code])
+}
+
+/// What a roll-over bag was built from: which bag each piece came from, and
+/// how many. This is what keeps provenance exact across a bag change — the
+/// pieces are physically combined, but the record of their origin is not.
+model ComponentBatchPart {
+  id            String @id @default(uuid())
+  /// The roll-over bag.
+  rollOverId    String
+  /// A bag that contributed pieces to it.
+  sourceBatchId String
+  qty           Int
+
+  rollOver    ComponentBatch @relation("RollOverParts", fields: [rollOverId], references: [id], onDelete: Cascade)
+  sourceBatch ComponentBatch @relation("SourceParts", fields: [sourceBatchId], references: [id])
+
+  @@unique([rollOverId, sourceBatchId])
+  @@index([sourceBatchId])
 }
 
 /// Append-only ledger for component stock. Signed: positive adds, negative
@@ -322,10 +362,15 @@ model ProductionBatchSource {
   componentBatchId String
   selectedAt       DateTime  @default(now())
   supersededAt     DateTime?
+  /// Set only on a roll-over source: the bag the run continues from once the
+  /// roll-over bag is consumed. Without it a bag change would need two manual
+  /// swaps — one onto the bridge and one off it.
+  queuedNextBatchId String?
 
   batch          ProductionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
   component      Component       @relation(fields: [componentId], references: [id])
   componentBatch ComponentBatch  @relation(fields: [componentBatchId], references: [id])
+  queuedNext     ComponentBatch? @relation("QueuedNext", fields: [queuedNextBatchId], references: [id])
 
   /// One ACTIVE bag per component per run. Enforced by a partial unique index
   /// in the migration, since Prisma cannot express "unique where null".
@@ -368,7 +413,11 @@ model ProductionSubBatchSource {
   subBatchId       String
   componentId      String
   componentBatchId String
+  /// Drawn down and built into the sub-batch's units.
   qtyConsumed      Int
+  /// Drawn down and written off as damaged at this close-out. Damage is
+  /// recorded against the individual component, never as a scrapped board.
+  qtyDamaged       Int    @default(0)
 
   subBatch ProductionSubBatch @relation(fields: [subBatchId], references: [id], onDelete: Cascade)
 

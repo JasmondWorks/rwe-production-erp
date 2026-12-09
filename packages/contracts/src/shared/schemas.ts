@@ -18,9 +18,18 @@ export const sku = z
 export const email = z.string().trim().toLowerCase().email().max(255);
 export const roleEnum = z.enum(['ADMIN', 'STORE', 'PRODUCTION']);
 export const boolQuery = z.enum(['true', 'false']).transform((v) => v === 'true');
+/**
+ * The most rows one list request may ask for.
+ *
+ * Exported because the UI needs the same number: a picker that wants "all of
+ * them" has to ask for exactly this, and asking for more is a 400 that renders
+ * as a silently empty dropdown. One constant means the two cannot drift.
+ */
+export const PAGE_LIMIT_MAX = 100;
+
 export const pageQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
+  limit: z.coerce.number().int().min(1).max(PAGE_LIMIT_MAX).default(20),
 });
 export const dateRangeQuery = z.object({
   from: z.coerce.date().optional(),

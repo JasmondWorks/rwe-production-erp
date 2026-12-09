@@ -21,6 +21,7 @@ function toBatchResponse(row: BatchRow): ComponentBatchResponse {
   return {
     id: row.id,
     code: row.code,
+    kind: row.kind,
     component: {
       id: row.componentId,
       sku: row.componentSku,
@@ -58,6 +59,7 @@ export const componentBatchesService = {
         manufacturerId: query.manufacturerId,
         supplierId: query.supplierId,
         hasStock: query.hasStock,
+        kind: query.kind,
         q: query.q,
       },
       query.sort,
@@ -253,6 +255,16 @@ export const componentBatchesService = {
         throw new ConflictError(
           'BATCH_COMPONENT_MISMATCH',
           `Batch ${batch.code} does not hold the component it was selected for`,
+        );
+      }
+      // A roll-over is built by, and belongs to, the run that bridged with it:
+      // it holds exactly one unit's worth and is consumed whole. Letting
+      // another run pick it would allocate the same pieces twice and leave the
+      // first run stranded on a bag that silently emptied underneath it.
+      if (batch.kind === 'ROLL_OVER') {
+        throw new ConflictError(
+          'BATCH_IS_ROLL_OVER',
+          `${batch.code} is a roll-over bag, used whole by the run that created it and not selectable on its own`,
         );
       }
       if (batch.qtyRemaining <= 0) {

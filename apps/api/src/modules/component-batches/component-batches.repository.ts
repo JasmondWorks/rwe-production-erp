@@ -6,6 +6,7 @@ import { prisma, type Db } from '../../shared/db/prisma.js';
 export interface BatchRow {
   id: string;
   code: string;
+  kind: 'STANDARD' | 'ROLL_OVER';
   componentId: string;
   componentSku: string;
   componentName: string;
@@ -26,7 +27,7 @@ export interface BatchRow {
 
 const SELECT_BATCH = Prisma.sql`
   SELECT
-    b."id", b."code", b."componentId",
+    b."id", b."code", b."kind", b."componentId",
     c."sku" AS "componentSku", c."name" AS "componentName",
     c."value" AS "componentValue", c."unit" AS "componentUnit",
     b."manufacturerId", m."name" AS "manufacturerName",
@@ -66,6 +67,7 @@ export const componentBatchesRepository = {
       manufacturerId?: string;
       supplierId?: string;
       hasStock?: boolean;
+      kind?: 'STANDARD' | 'ROLL_OVER';
       q?: string;
     },
     sort: 'code' | 'arrivalDate' | 'qtyRemaining',
@@ -88,6 +90,7 @@ export const componentBatchesRepository = {
           : Prisma.sql`b."qtyRemaining" = 0`,
       );
     }
+    if (filters.kind) conditions.push(Prisma.sql`b."kind" = ${filters.kind}::"BatchKind"`);
     if (filters.q) {
       const like = `%${filters.q}%`;
       conditions.push(
@@ -168,6 +171,30 @@ export const componentBatchesRepository = {
       );
     }
   },
+
+  /**
+   * Creates a bridging bag. Separate from `insertMany` because a roll-over is
+   * never received from anyone: it has no manufacturer, no supplier and no
+   * arrival from outside, and allowing those fields here would invite a caller
+   * to invent them.
+   */
+  insertRollOver: (
+    data: {
+      code: string;
+      componentId: string;
+      qtyReceived: number;
+      qtyRemaining: number;
+      arrivalDate: Date;
+      note: string;
+      createdById: string;
+    },
+    tx: Prisma.TransactionClient,
+  ) => tx.componentBatch.create({ data: { ...data, kind: 'ROLL_OVER' } }),
+
+  insertParts: (
+    data: readonly Prisma.ComponentBatchPartCreateManyInput[],
+    tx: Prisma.TransactionClient,
+  ) => tx.componentBatchPart.createMany({ data: [...data] }),
 
   insertMovements: (
     data: readonly Prisma.ComponentMovementCreateManyInput[],

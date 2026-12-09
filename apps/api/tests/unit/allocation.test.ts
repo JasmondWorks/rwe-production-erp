@@ -6,7 +6,9 @@ import {
   maxUnitsFor,
   missingSources,
   requirementsFor,
+  requirementsWithDamage,
   sequenceSuffix,
+  spentSources,
   shortfallsFor,
   type ActiveSource,
   type BomLine,
@@ -143,8 +145,8 @@ describe('drawsFor', () => {
         100,
       ),
     ).toEqual([
-      { componentId: 'cap', componentBatchId: 'CB-1', qty: 400 },
-      { componentId: 'mcu', componentBatchId: 'CB-2', qty: 100 },
+      { componentId: 'cap', componentBatchId: 'CB-1', qty: 400, qtyForUnits: 400, qtyDamaged: 0 },
+      { componentId: 'mcu', componentBatchId: 'CB-2', qty: 100, qtyForUnits: 100, qtyDamaged: 0 },
     ]);
   });
 
@@ -164,31 +166,69 @@ describe('drawsFor', () => {
     const units = maxUnitsFor(bom(['cap', 4]), sources(['cap', 'CB-1', 400]))!;
     expect(units).toBe(100);
     expect(drawsFor(bom(['cap', 4]), sources(['cap', 'CB-1', 400]), units)).toEqual([
-      { componentId: 'cap', componentBatchId: 'CB-1', qty: 400 },
+      { componentId: 'cap', componentBatchId: 'CB-1', qty: 400, qtyForUnits: 400, qtyDamaged: 0 },
     ]);
   });
 });
 
 describe('exhaustedAfter', () => {
+  const b = bom(['cap', 4], ['mcu', 1]);
+
   it('names the bag that triggered the swap', () => {
     const active = sources(['cap', 'CB-1', 400], ['mcu', 'CB-2', 500]);
-    const draws = drawsFor(bom(['cap', 4], ['mcu', 1]), active, 100);
-    expect(exhaustedAfter(active, draws).map((s) => s.componentBatchId)).toEqual(['CB-1']);
+    const draws = drawsFor(b, active, 100);
+    expect(exhaustedAfter(b, active, draws).map((s) => s.componentBatchId)).toEqual([
+      'CB-1',
+    ]);
   });
 
   it('is empty when every bag has stock left', () => {
     const active = sources(['cap', 'CB-1', 1000]);
     const draws = drawsFor(bom(['cap', 4]), active, 100);
-    expect(exhaustedAfter(active, draws)).toEqual([]);
+    expect(exhaustedAfter(bom(['cap', 4]), active, draws)).toEqual([]);
   });
 
   it('can name several bags at once', () => {
     const active = sources(['cap', 'CB-1', 400], ['mcu', 'CB-2', 100]);
-    const draws = drawsFor(bom(['cap', 4], ['mcu', 1]), active, 100);
-    expect(exhaustedAfter(active, draws).map((s) => s.componentBatchId).sort()).toEqual([
-      'CB-1',
-      'CB-2',
-    ]);
+    const draws = drawsFor(b, active, 100);
+    expect(
+      exhaustedAfter(b, active, draws).map((s) => s.componentBatchId).sort(),
+    ).toEqual(['CB-1', 'CB-2']);
+  });
+
+  /**
+   * The stranding case: a leftover smaller than one unit's worth used to count
+   * as "has stock", so the run could neither close out (0 buildable) nor swap
+   * (nothing reported exhausted).
+   */
+  it('reports a bag holding less than one unit needs, even though it is not empty', () => {
+    const active = sources(['cap', 'CB-1', 402]);
+    const capOnly = bom(['cap', 4]);
+    const draws = drawsFor(capOnly, active, 100);
+    const spent = exhaustedAfter(capOnly, active, draws);
+    expect(spent.map((s) => s.componentBatchId)).toEqual(['CB-1']);
+    // The 2 left over are NOT written off — they stay on the bag.
+    expect(spent[0]!.qtyRemaining).toBe(402);
+  });
+
+  it('leaves a bag alone while it can still feed one more unit', () => {
+    const active = sources(['cap', 'CB-1', 404]);
+    const capOnly = bom(['cap', 4]);
+    const draws = drawsFor(capOnly, active, 100);
+    expect(exhaustedAfter(capOnly, active, draws)).toEqual([]);
+  });
+});
+
+describe('spentSources', () => {
+  it('finds bags that cannot feed one more unit right now', () => {
+    const b = bom(['cap', 6], ['mcu', 1]);
+    const active = sources(['cap', 'CB-1', 2], ['mcu', 'CB-2', 40]);
+    expect(spentSources(b, active).map((s) => s.componentBatchId)).toEqual(['CB-1']);
+  });
+
+  it('is empty when every bag can still build', () => {
+    const b = bom(['cap', 6]);
+    expect(spentSources(b, sources(['cap', 'CB-1', 6]))).toEqual([]);
   });
 });
 
@@ -226,5 +266,147 @@ describe('maxUnitsFor and shortfallsFor never disagree', () => {
         expect(() => drawsFor(lines, active, units)).toThrow();
       }
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Damaged components
+// ---------------------------------------------------------------------------
+
+const damaged = (...entries: [string, number][]) =>
+  entries.map(([componentId, qty]) => ({ componentId, qty }));
+
+describe('requirementsWithDamage', () => {
+  it('adds the damage recorded against a component to its unit requirement', () => {
+    expect(
+      requirementsWithDamage(bom(['cap', 4], ['res', 2]), 10, damaged(['cap', 7])),
+    ).toEqual([
+      { componentId: 'cap', qtyPerUnit: 4, required: 47 },
+      { componentId: 'res', qtyPerUnit: 2, required: 20 },
+    ]);
+  });
+
+  it('leaves untouched components alone', () => {
+    expect(requirementsWithDamage(bom(['cap', 4]), 2, [])).toEqual([
+      { componentId: 'cap', qtyPerUnit: 4, required: 8 },
+    ]);
+  });
+
+  it('counts damage with no units at all', () => {
+    expect(requirementsWithDamage(bom(['cap', 4]), 0, damaged(['cap', 3]))).toEqual([
+      { componentId: 'cap', qtyPerUnit: 4, required: 3 },
+    ]);
+  });
+});
+
+describe('shortfallsFor with damage', () => {
+  it('reports a bag that covers the units but not the units plus damage', () => {
+    const shortfalls = shortfallsFor(
+      bom(['cap', 4]),
+      sources(['cap', 'CB-1', 40]),
+      10,
+      damaged(['cap', 5]),
+    );
+    expect(shortfalls).toEqual([
+      {
+        componentId: 'cap',
+        qtyPerUnit: 4,
+        required: 45,
+        componentBatchId: 'CB-1',
+        available: 40,
+        missing: 5,
+      },
+    ]);
+  });
+
+  it('is silent when the bag covers both', () => {
+    expect(
+      shortfallsFor(bom(['cap', 4]), sources(['cap', 'CB-1', 45]), 10, damaged(['cap', 5])),
+    ).toEqual([]);
+  });
+
+  /**
+   * A damage-only close-out must not demand a bag for parts it never touches,
+   * which is what would force a pointless swap mid-run.
+   */
+  it('ignores a component with nothing asked of it, even with no bag selected', () => {
+    expect(
+      shortfallsFor(
+        bom(['cap', 4], ['mcu', 1]),
+        sources(['cap', 'CB-1', 10]),
+        0,
+        damaged(['cap', 2]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('still reports a component that has damage but no bag', () => {
+    const shortfalls = shortfallsFor(
+      bom(['mcu', 1]),
+      sources(),
+      0,
+      damaged(['mcu', 2]),
+    );
+    expect(shortfalls).toHaveLength(1);
+    expect(shortfalls[0]).toMatchObject({
+      componentId: 'mcu',
+      required: 2,
+      componentBatchId: null,
+      available: 0,
+      missing: 2,
+    });
+  });
+});
+
+describe('drawsFor with damage', () => {
+  it('splits a draw into what was built and what was damaged', () => {
+    expect(
+      drawsFor(bom(['cap', 4], ['res', 2]), sources(['cap', 'CB-1', 100], ['res', 'CB-2', 100]), 10, damaged(['cap', 7])),
+    ).toEqual([
+      {
+        componentId: 'cap',
+        componentBatchId: 'CB-1',
+        qty: 47,
+        qtyForUnits: 40,
+        qtyDamaged: 7,
+      },
+      {
+        componentId: 'res',
+        componentBatchId: 'CB-2',
+        qty: 20,
+        qtyForUnits: 20,
+        qtyDamaged: 0,
+      },
+    ]);
+  });
+
+  it('draws damage alone when no units were produced', () => {
+    expect(
+      drawsFor(
+        bom(['cap', 4], ['res', 2]),
+        sources(['cap', 'CB-1', 100], ['res', 'CB-2', 100]),
+        0,
+        damaged(['cap', 3]),
+      ),
+    ).toEqual([
+      {
+        componentId: 'cap',
+        componentBatchId: 'CB-1',
+        qty: 3,
+        qtyForUnits: 0,
+        qtyDamaged: 3,
+      },
+    ]);
+  });
+
+  it('refuses to under-draw when a bag is short', () => {
+    expect(() =>
+      drawsFor(bom(['cap', 4]), sources(['cap', 'CB-1', 40]), 10, damaged(['cap', 1])),
+    ).toThrow(/short/);
+  });
+
+  it('empties a bag by damage alone, so exhaustedAfter calls for a swap', () => {
+    const draws = drawsFor(bom(['cap', 4]), sources(['cap', 'CB-1', 44]), 10, damaged(['cap', 4]));
+    expect(exhaustedAfter(bom(['cap', 4]), sources(['cap', 'CB-1', 44]), draws)).toHaveLength(1);
   });
 });

@@ -48,6 +48,8 @@ export const createComponentBatchBody = z
     { path: ['departureDate'], message: 'Departure cannot be after arrival' },
   );
 
+export const batchKind = z.enum(['STANDARD', 'ROLL_OVER']);
+
 export const listComponentBatchesQuery = pageQuery.extend({
   componentId: id.optional(),
   manufacturerId: id.optional(),
@@ -56,6 +58,12 @@ export const listComponentBatchesQuery = pageQuery.extend({
   hasStock: boolQuery.optional(),
   q: z.string().trim().max(80).optional(),
   sort: z.enum(['code', 'arrivalDate', 'qtyRemaining']).default('arrivalDate'),
+  /**
+   * Pickers offering a bag to a production run pass `STANDARD`: a roll-over
+   * belongs to the run that built it and must not be selectable elsewhere.
+   * The stock list leaves this unset so roll-overs stay visible on the shelf.
+   */
+  kind: batchKind.optional(),
   dir: sortDir,
 });
 
@@ -96,6 +104,8 @@ export const componentBatchResponse = z.object({
   id,
   /** Printed and attached to the physical bag. */
   code: z.string(),
+  /** A roll-over is a bridging bag, not one received from a supplier. */
+  kind: batchKind,
   component: z.object({
     id,
     sku: z.string(),

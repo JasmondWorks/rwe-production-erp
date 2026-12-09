@@ -41,6 +41,7 @@ export interface SourceRow {
   manufacturer: string | null;
   lotRef: string | null;
   qtyRemaining: number;
+  kind: 'STANDARD' | 'ROLL_OVER';
 }
 
 const SELECT_RUN = Prisma.sql`
@@ -150,7 +151,7 @@ export const productionRepository = {
       SELECT
         s."componentId", c."sku", c."name", c."value", pb."qtyPerUnit",
         s."componentBatchId", cb."code" AS "batchCode",
-        m."name" AS "manufacturer", cb."lotRef", cb."qtyRemaining"
+        m."name" AS "manufacturer", cb."lotRef", cb."qtyRemaining", cb."kind"
       FROM "ProductionBatchSource" s
       JOIN "Component" c ON c."id" = s."componentId"
       JOIN "ComponentBatch" cb ON cb."id" = s."componentBatchId"
@@ -161,6 +162,113 @@ export const productionRepository = {
       ORDER BY c."sku"
     `,
 
+  /**
+   * For each BOM component left with NO active bag, the bag it last used.
+   *
+   * Closing a sub-batch supersedes whatever ran out, which removes it from
+   * `activeSources`. Without this the run shows nothing to swap — the spent
+   * bag has already left the active list — while `maxUnitsFor` reports 0
+   * because the component has no source. That combination strands the run.
+   */
+  sourcesAwaitingReplacement: (batchId: string, db: Db = prisma) =>
+    db.$queryRaw<SourceRow[]>`
+      SELECT DISTINCT ON (s."componentId")
+        s."componentId", c."sku", c."name", c."value", pb."qtyPerUnit",
+        s."componentBatchId", cb."code" AS "batchCode",
+        m."name" AS "manufacturer", cb."lotRef", cb."qtyRemaining", cb."kind"
+      FROM "ProductionBatchSource" s
+      JOIN "Component" c ON c."id" = s."componentId"
+      JOIN "ComponentBatch" cb ON cb."id" = s."componentBatchId"
+      LEFT JOIN "Manufacturer" m ON m."id" = cb."manufacturerId"
+      JOIN "ProductionBomItem" pb
+        ON pb."batchId" = s."batchId" AND pb."componentId" = s."componentId"
+      WHERE s."batchId" = ${batchId}
+        AND s."supersededAt" IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM "ProductionBatchSource" a
+          WHERE a."batchId" = s."batchId"
+            AND a."componentId" = s."componentId"
+            AND a."supersededAt" IS NULL
+        )
+      ORDER BY s."componentId", s."supersededAt" DESC
+    `,
+
+  /**
+   * What the shelf holds per component, for planning.
+   *
+   * Roll-over bags are excluded: each belongs to the run that built it and is
+   * consumed whole, so counting them as free stock would promise material
+   * that is already spoken for.
+   *
+   * `onActiveRuns` is the quantity sitting on bags that currently feed an
+   * IN_PROGRESS run. It is NOT subtracted — those runs may never draw it all —
+   * but a plan that only just fits should say so rather than look safe.
+   */
+  shelfStock: (db: Db = prisma) =>
+    db.$queryRaw<
+      {
+        componentId: string;
+        onHand: number;
+        bagSizes: number[];
+        onActiveRuns: number;
+      }[]
+    >`
+      SELECT
+        cb."componentId",
+        COALESCE(SUM(cb."qtyRemaining"), 0)::int AS "onHand",
+        COALESCE(ARRAY_AGG(cb."qtyRemaining" ORDER BY cb."qtyRemaining" DESC), '{}') AS "bagSizes",
+        COALESCE(SUM(cb."qtyRemaining") FILTER (WHERE EXISTS (
+          SELECT 1
+          FROM "ProductionBatchSource" s
+          JOIN "ProductionBatch" pb ON pb."id" = s."batchId"
+          WHERE s."componentBatchId" = cb."id"
+            AND s."supersededAt" IS NULL
+            AND pb."status" = 'IN_PROGRESS'
+        )), 0)::int AS "onActiveRuns"
+      FROM "ComponentBatch" cb
+      WHERE cb."qtyRemaining" > 0 AND cb."kind" = 'STANDARD'
+      GROUP BY cb."componentId"
+    `,
+
+  /** Every BOM line of the named products, for a multi-product plan. */
+  bomsForProducts: (productIds: readonly string[], db: Db = prisma) =>
+    productIds.length === 0
+      ? Promise.resolve(
+          [] as { productId: string; componentId: string; qtyPerUnit: number }[],
+        )
+      : db.$queryRaw<{ productId: string; componentId: string; qtyPerUnit: number }[]>`
+          SELECT bi."productId", bi."componentId", bi."qtyPerUnit"
+          FROM "BomItem" bi
+          WHERE bi."productId" = ANY(${productIds}::text[])
+        `,
+
+  /** Naming for the components and products a simulation reports on. */
+  componentNames: (componentIds: readonly string[], db: Db = prisma) =>
+    componentIds.length === 0
+      ? Promise.resolve(
+          [] as {
+            id: string;
+            sku: string;
+            name: string;
+            value: string | null;
+            unit: string;
+          }[],
+        )
+      : db.$queryRaw<
+          { id: string; sku: string; name: string; value: string | null; unit: string }[]
+        >`
+          SELECT "id", "sku", "name", "value", "unit"
+          FROM "Component"
+          WHERE "id" = ANY(${componentIds}::text[])
+        `,
+
+  productNames: (productIds: readonly string[], db: Db = prisma) =>
+    productIds.length === 0
+      ? Promise.resolve([] as { id: string; sku: string; name: string }[])
+      : db.$queryRaw<{ id: string; sku: string; name: string }[]>`
+          SELECT "id", "sku", "name" FROM "Product" WHERE "id" = ANY(${productIds}::text[])
+        `,
+
   bomSnapshot: (batchId: string, db: Db = prisma) =>
     db.$queryRaw<{ componentId: string; sku: string; name: string; qtyPerUnit: number }[]>`
       SELECT pb."componentId", c."sku", c."name", pb."qtyPerUnit"
@@ -169,6 +277,27 @@ export const productionRepository = {
       WHERE pb."batchId" = ${batchId}
       ORDER BY c."sku"
     `,
+
+  /**
+   * The roll-over source rows just superseded that name where to continue.
+   *
+   * A roll-over bag is consumed whole by one sub-batch, so the moment it is
+   * spent the run must move to the bag that topped it up — otherwise closing
+   * out would strand the run on an empty bridge.
+   */
+  queuedNextFor: (
+    batchId: string,
+    componentIds: readonly string[],
+    tx: Prisma.TransactionClient,
+  ) =>
+    tx.productionBatchSource.findMany({
+      where: {
+        batchId,
+        componentId: { in: [...componentIds] },
+        queuedNextBatchId: { not: null },
+      },
+      select: { componentId: true, queuedNextBatchId: true },
+    }),
 
   /** Supersedes the named bags so a replacement can be selected. */
   supersedeSources: (
@@ -219,22 +348,59 @@ export const productionRepository = {
       include: { closedBy: { select: { id: true, name: true } } },
     }),
 
+  /**
+   * For every roll-over bag consumed by this run's sub-batches, the bags its
+   * pieces actually came from.
+   *
+   * Without this a trace stops at the bridge and reports a bag with no maker,
+   * which is the one place provenance could silently go missing.
+   */
+  rollOverPartsForRun: (batchId: string, db: Db = prisma) =>
+    db.$queryRaw<
+      {
+        rollOverId: string;
+        componentBatchId: string;
+        batchCode: string;
+        manufacturer: string | null;
+        lotRef: string | null;
+        qty: number;
+      }[]
+    >`
+      SELECT DISTINCT
+        p."rollOverId", p."sourceBatchId" AS "componentBatchId",
+        src."code" AS "batchCode", m."name" AS "manufacturer",
+        src."lotRef", p."qty"
+      FROM "ComponentBatchPart" p
+      JOIN "ComponentBatch" src ON src."id" = p."sourceBatchId"
+      LEFT JOIN "Manufacturer" m ON m."id" = src."manufacturerId"
+      WHERE p."rollOverId" IN (
+        SELECT sbs."componentBatchId"
+        FROM "ProductionSubBatchSource" sbs
+        JOIN "ProductionSubBatch" sb ON sb."id" = sbs."subBatchId"
+        WHERE sb."batchId" = ${batchId}
+      )
+      ORDER BY src."code"
+    `,
+
   subBatchConsumption: (batchId: string, db: Db = prisma) =>
     db.$queryRaw<
       {
         subBatchId: string;
         componentId: string;
         sku: string;
+        name: string;
+        value: string | null;
         componentBatchId: string;
         batchCode: string;
         manufacturer: string | null;
         qtyConsumed: number;
+        qtyDamaged: number;
       }[]
     >`
       SELECT
-        sbs."subBatchId", sbs."componentId", c."sku",
+        sbs."subBatchId", sbs."componentId", c."sku", c."name", c."value",
         sbs."componentBatchId", cb."code" AS "batchCode",
-        m."name" AS "manufacturer", sbs."qtyConsumed"
+        m."name" AS "manufacturer", sbs."qtyConsumed", sbs."qtyDamaged"
       FROM "ProductionSubBatchSource" sbs
       JOIN "ProductionSubBatch" sb ON sb."id" = sbs."subBatchId"
       JOIN "Component" c ON c."id" = sbs."componentId"

@@ -90,19 +90,111 @@ export function maxUnitsFor(
 }
 
 /**
- * Every component whose selected bag cannot cover `units`.
+ * Bags that cannot feed one more unit after a draw — the ones needing a swap.
  *
- * All of them, not just the first: an operator closing out a sub-batch needs
- * the whole picture, and the UI renders the list.
+ * "Spent" is NOT the same as "empty". A bag holding 2 of a part the BOM takes
+ * 6 of per unit can produce nothing, yet it is not at zero. Treating only zero
+ * as exhausted strands the run: `maxUnitsFor` returns 0 so no sub-batch can be
+ * closed, while the bag still counts as active so no swap is offered either.
+ *
+ * The leftovers are not written off — `qtyRemaining` keeps them, and they stay
+ * on the shelf for a product that draws fewer per unit.
+ */
+export function exhaustedAfter(
+  bom: readonly BomLine[],
+  sources: readonly ActiveSource[],
+  draws: readonly Draw[],
+): ActiveSource[] {
+  const drawn = new Map(draws.map((draw) => [draw.componentBatchId, draw.qty]));
+  const perUnit = new Map(bom.map((line) => [line.componentId, line.qtyPerUnit]));
+
+  return sources.filter((source) => {
+    const left = source.qtyRemaining - (drawn.get(source.componentBatchId) ?? 0);
+    return left < (perUnit.get(source.componentId) ?? 1);
+  });
+}
+
+/** Bags that cannot feed one more unit right now, with nothing drawn yet. */
+export function spentSources(
+  bom: readonly BomLine[],
+  sources: readonly ActiveSource[],
+): ActiveSource[] {
+  return exhaustedAfter(bom, sources, []);
+}
+
+/** Sub-batch code suffix: 1 -> A, 2 -> B, 27 -> AA. */
+export function sequenceSuffix(sequence: number): string {
+  if (sequence < 1) throw new Error(`Sub-batch sequence must be >= 1, got ${sequence}`);
+
+  let remaining = sequence;
+  let suffix = '';
+  while (remaining > 0) {
+    const index = (remaining - 1) % 26;
+    suffix = String.fromCharCode(65 + index) + suffix;
+    remaining = Math.floor((remaining - 1) / 26);
+  }
+  return suffix;
+}
+
+/**
+ * Damage is recorded per component, never as a scrapped board.
+ *
+ * A part that was crushed, mis-soldered or dropped leaves the bag exactly as a
+ * part that went into a unit does, so it must be drawn down — but it is NOT
+ * production use, and folding it into `qtyConsumed` would overstate how much
+ * material each unit took. Both numbers are kept, which is why a draw carries
+ * `qtyForUnits` and `qtyDamaged` separately and `qty` only as their sum.
+ */
+export interface DamagedQty {
+  componentId: string;
+  qty: number;
+}
+
+export interface SplitDraw extends Draw {
+  /** Went into good + scrap units: qtyPerUnit * units. */
+  qtyForUnits: number;
+  /** Written off as damaged at this close-out. */
+  qtyDamaged: number;
+}
+
+function damageMap(damaged: readonly DamagedQty[]): Map<string, number> {
+  return new Map(damaged.map((entry) => [entry.componentId, entry.qty]));
+}
+
+/**
+ * Total required per component for `units` units plus the damage recorded
+ * against each — the figure the bag has to cover.
+ */
+export function requirementsWithDamage(
+  bom: readonly BomLine[],
+  units: number,
+  damaged: readonly DamagedQty[] = [],
+): Requirement[] {
+  const byComponent = damageMap(damaged);
+  return requirementsFor(bom, units).map((requirement) => ({
+    ...requirement,
+    required: requirement.required + (byComponent.get(requirement.componentId) ?? 0),
+  }));
+}
+
+/**
+ * Every component whose bag cannot cover its units plus its damage.
+ *
+ * A component with nothing asked of it is never a shortfall, even when it has
+ * no bag selected — closing out a damage-only sub-batch must not demand a swap
+ * for parts the close-out does not touch.
  */
 export function shortfallsFor(
   bom: readonly BomLine[],
   sources: readonly ActiveSource[],
   units: number,
+  damaged: readonly DamagedQty[] = [],
 ): Shortfall[] {
   const byComponent = new Map(sources.map((source) => [source.componentId, source]));
 
-  return requirementsFor(bom, units).flatMap((requirement) => {
+  return requirementsWithDamage(bom, units, damaged).flatMap((requirement) => {
+    if (requirement.required === 0) return [];
+
     const source = byComponent.get(requirement.componentId);
     const available = source?.qtyRemaining ?? 0;
     if (available >= requirement.required) return [];
@@ -119,10 +211,12 @@ export function shortfallsFor(
 }
 
 /**
- * What to draw from which bag to produce `units`.
+ * What to draw from which bag, split into the part that became units and the
+ * part that was damaged.
  *
- * One draw per component — a sub-batch never spans two bags for the same
- * component, which is exactly why a bag swap forces a sub-batch close-out.
+ * Components with nothing to draw are dropped rather than returned as zero
+ * draws: they write no movement and no snapshot row, so a damage-only
+ * close-out records only the components it actually touched.
  *
  * Throws rather than under-drawing if the caller skipped the shortfall check.
  */
@@ -130,49 +224,36 @@ export function drawsFor(
   bom: readonly BomLine[],
   sources: readonly ActiveSource[],
   units: number,
-): Draw[] {
-  const shortfalls = shortfallsFor(bom, sources, units);
+  damaged: readonly DamagedQty[] = [],
+): SplitDraw[] {
+  const shortfalls = shortfallsFor(bom, sources, units, damaged);
   if (shortfalls.length > 0) {
     throw new Error(
-      `Cannot draw for ${units} unit(s): ${shortfalls.length} component(s) short. ` +
+      `Cannot draw for ${units} unit(s) plus damage: ${shortfalls.length} component(s) short. ` +
         'Check shortfallsFor() before drawing.',
     );
   }
 
   const byComponent = new Map(sources.map((source) => [source.componentId, source]));
+  const damageByComponent = damageMap(damaged);
 
-  return requirementsFor(bom, units).map((requirement) => {
-    // Guaranteed present: shortfallsFor would have reported a missing source.
-    const source = byComponent.get(requirement.componentId)!;
-    return {
-      componentId: requirement.componentId,
-      componentBatchId: source.componentBatchId,
-      qty: requirement.required,
-    };
+  return bom.flatMap((line) => {
+    const qtyForUnits = line.qtyPerUnit * units;
+    const qtyDamaged = damageByComponent.get(line.componentId) ?? 0;
+    const qty = qtyForUnits + qtyDamaged;
+    if (qty === 0) return [];
+
+    // Guaranteed present: shortfallsFor reports a missing source for
+    // any component with a non-zero requirement.
+    const source = byComponent.get(line.componentId)!;
+    return [
+      {
+        componentId: line.componentId,
+        componentBatchId: source.componentBatchId,
+        qty,
+        qtyForUnits,
+        qtyDamaged,
+      },
+    ];
   });
-}
-
-/** Bags left with nothing after a draw — these are the ones needing a swap. */
-export function exhaustedAfter(
-  sources: readonly ActiveSource[],
-  draws: readonly Draw[],
-): ActiveSource[] {
-  const drawn = new Map(draws.map((draw) => [draw.componentBatchId, draw.qty]));
-  return sources.filter(
-    (source) => source.qtyRemaining - (drawn.get(source.componentBatchId) ?? 0) === 0,
-  );
-}
-
-/** Sub-batch code suffix: 1 -> A, 2 -> B, 27 -> AA. */
-export function sequenceSuffix(sequence: number): string {
-  if (sequence < 1) throw new Error(`Sub-batch sequence must be >= 1, got ${sequence}`);
-
-  let remaining = sequence;
-  let suffix = '';
-  while (remaining > 0) {
-    const index = (remaining - 1) % 26;
-    suffix = String.fromCharCode(65 + index) + suffix;
-    remaining = Math.floor((remaining - 1) / 26);
-  }
-  return suffix;
 }
