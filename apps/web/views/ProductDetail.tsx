@@ -1,8 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
-
 import { BomEditor } from "@/features/products/bom-editor";
 import { useProduct } from "@/entities/product";
 import { ROUTES } from "@/shared/config/routes";
@@ -10,8 +7,9 @@ import { Badge } from "@/shared/ui/badge";
 import { Card } from "@/shared/ui/card";
 import { ErrorStateAlert } from "@/shared/ui/error-alert";
 import { Loader } from "@/shared/ui/loader";
+import { PageHeader } from "@/shared/ui/page-header";
 import { Table, type TableColumn } from "@/shared/ui/Table";
-import { H1, H3, Muted } from "@/shared/ui/typography";
+import { H3, Muted } from "@/shared/ui/typography";
 
 interface BomRow {
   componentId: string;
@@ -80,31 +78,25 @@ export default function ProductDetail({
 
   return (
     <section className="flex flex-col gap-6">
-      <div>
-        <Link
-          href={ROUTES.PRODUCTS}
-          className="inline-flex items-center gap-1 text-caption text-text-2 hover:text-text-1"
-        >
-          <ChevronLeft className="size-3.5" />
-          All products
-        </Link>
-        <div className="mt-2 flex items-center gap-2">
-          <H1 className="font-mono text-h3 tracking-tight md:text-h2">{product.sku}</H1>
-          {product.isActive ? null : <Badge variant="secondary">Inactive</Badge>}
-        </div>
-        <Muted>{product.name}</Muted>
-      </div>
+      <PageHeader
+        backHref={ROUTES.PRODUCTS}
+        backLabel="All products"
+        title={product.sku}
+        titleClassName="font-mono tracking-tight"
+        description={product.name}
+        badge={product.isActive ? null : <Badge variant="secondary">Inactive</Badge>}
+      />
 
-      <Card className="gap-1">
-        <Muted>
-          Buildable from total stock across every bag — advisory only
-        </Muted>
-        <span className="numeric text-h3 text-text-1">
+      <Card className="gap-1.5 border-l-4 border-l-accent p-5">
+        <span className="text-caption font-medium text-text-2">
+          Buildable from total stock across every bag (advisory only)
+        </span>
+        <span className="numeric text-[28px] font-bold leading-tight tracking-tight text-text-1">
           {product.buildableUnits ?? "—"}
         </span>
         <Muted>
-          A production run draws from ONE chosen bag per component, so the number
-          a run can actually reach is lower.
+          A production run draws from one chosen bag per component, so the number
+          a run can actually reach may be lower.
         </Muted>
       </Card>
 

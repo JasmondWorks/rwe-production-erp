@@ -85,9 +85,9 @@ export function Table<T>({
 
   if (rows.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-card-line px-6 py-12 text-center">
+      <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-card-line-strong bg-surface/60 px-6 py-12 text-center">
         <P className="font-medium text-text-1">{emptyTitle}</P>
-        {emptyDescription ? <P className="max-w-sm">{emptyDescription}</P> : null}
+        {emptyDescription ? <P className="max-w-sm text-text-3">{emptyDescription}</P> : null}
         {emptyAction ? <div className="mt-2">{emptyAction}</div> : null}
       </div>
     );
@@ -121,15 +121,15 @@ export function Table<T>({
         are only reachable by dragging it sideways, which is the wrong
         interaction for a job done one-handed on a warehouse floor.
       */}
-      <ul className="flex flex-col gap-2 md:hidden">
+      <ul className="flex flex-col gap-2.5 md:hidden">
         {rows.map((row) => (
           <li
             key={rowKey(row)}
             onClick={onRowClick ? () => onRowClick(row) : undefined}
             className={cn(
-              "flex flex-col gap-2.5 rounded-lg border border-card-line bg-card-fill p-3",
+              "flex flex-col gap-2.5 rounded-xl border border-card-line bg-surface p-3.5",
               "transition-colors",
-              onRowClick && "cursor-pointer hover:bg-card-hover",
+              onRowClick && "cursor-pointer hover:border-card-line-strong hover:bg-card-hover",
             )}
           >
             {primary ? (
@@ -167,10 +167,10 @@ export function Table<T>({
 
       {/* Wide tables scroll inside their own container, so the page body never
           scrolls horizontally. */}
-      <div className="hidden w-full overflow-x-auto md:block">
+      <div className="hidden w-full overflow-x-auto rounded-xl border border-card-line bg-surface md:block">
         <table className="w-full caption-bottom border-collapse text-body-sm">
           <caption className="sr-only">{caption}</caption>
-          <thead className="[&_tr]:border-b [&_tr]:border-card-line">
+          <thead className="bg-card-fill [&_tr]:border-b [&_tr]:border-card-line">
             <tr>
               {columns.map((column) => {
                 const isSorted = sort?.key === column.key;
@@ -188,7 +188,7 @@ export function Table<T>({
                       isSorted ? (sort.dir === "asc" ? "ascending" : "descending") : undefined
                     }
                     className={cn(
-                      "h-10 px-3 text-left align-middle text-caption font-medium whitespace-nowrap text-text-3",
+                      "h-10 px-4 text-left align-middle text-[12px] font-medium tracking-[0.02em] whitespace-nowrap text-text-3",
                       column.numeric && "text-right",
                     )}
                   >
@@ -197,7 +197,7 @@ export function Table<T>({
                         type="button"
                         onClick={() => toggleSort(column.key)}
                         className={cn(
-                          "inline-flex items-center gap-1 rounded-sm font-medium",
+                          "inline-flex cursor-pointer items-center gap-1 rounded-sm font-medium transition-colors",
                           "hover:text-text-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                           column.numeric && "flex-row-reverse",
                           isSorted && "text-text-1",
@@ -221,7 +221,7 @@ export function Table<T>({
                 key={rowKey(row)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={cn(
-                  "border-b border-card-line transition-colors hover:bg-card-hover",
+                  "border-b border-card-line transition-colors hover:bg-card-hover/70",
                   onRowClick && "cursor-pointer",
                 )}
               >
@@ -229,7 +229,7 @@ export function Table<T>({
                   <td
                     key={column.key}
                     className={cn(
-                      "px-3 py-3 align-middle text-text-1",
+                      "px-4 py-3 align-middle text-text-1",
                       column.numeric && "numeric text-right",
                       column.className,
                     )}

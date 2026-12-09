@@ -2,12 +2,12 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/shared/lib/utils";
 
-/** House style: no shadows. Depth is --card-fill plus --card-line. */
+/** House style: no shadows. Depth comes from --surface against --base plus --card-line. */
 export function Card({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "flex flex-col gap-4 rounded-lg border border-card-line bg-card-fill p-5",
+        "flex flex-col gap-4 rounded-xl border border-card-line bg-surface p-5",
         className,
       )}
       {...props}

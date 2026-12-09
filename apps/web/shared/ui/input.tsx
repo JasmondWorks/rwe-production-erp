@@ -51,8 +51,8 @@ export interface InputProps
 }
 
 const CONTROL_ROW = cn(
-  "flex h-11 w-full items-center gap-2 rounded-md border border-card-line bg-card-fill px-3",
-  "text-body-sm text-text-1 transition-colors",
+  "flex h-10 w-full items-center gap-2 rounded-lg border border-card-line bg-base px-3",
+  "text-body-sm text-text-1 transition-colors hover:border-card-line-strong",
   "focus-within:border-accent-border focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring",
   "has-disabled:cursor-not-allowed has-disabled:opacity-50",
   "aria-invalid:border-destructive",
@@ -108,8 +108,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               onValueChange?.(event.target.value);
             }}
             className={cn(
-              "w-full rounded-md border border-card-line bg-card-fill px-3 py-2",
-              "text-body-sm text-text-1 placeholder:text-text-3 outline-none transition-colors",
+              "w-full rounded-lg border border-card-line bg-base px-3 py-2",
+              "text-body-sm text-text-1 placeholder:text-text-3 outline-none transition-colors hover:border-card-line-strong",
               "focus-within:border-accent-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               "disabled:cursor-not-allowed disabled:opacity-50",
               "aria-invalid:border-destructive",

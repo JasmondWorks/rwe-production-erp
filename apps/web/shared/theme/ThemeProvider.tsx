@@ -14,9 +14,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return (
     <NextThemeProvider
       attribute="class"
-      defaultTheme="dark"
+      defaultTheme="light"
       enableSystem={false}
-      // Only `light` is a real override class; dark is :root.
+      // Dark is `.dark` override; light is the default token set.
       value={{ dark: "dark", light: "light" }}
       disableTransitionOnChange
     >

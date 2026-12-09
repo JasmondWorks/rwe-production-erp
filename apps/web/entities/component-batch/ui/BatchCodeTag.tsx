@@ -12,8 +12,8 @@ export function BatchCodeTag({ code, className }: { code: string; className?: st
   return (
     <span
       className={cn(
-        "inline-flex w-fit shrink-0 items-center rounded-md border border-card-line-strong",
-        "bg-card-raised px-2 py-1 font-mono text-caption tracking-tight whitespace-nowrap",
+        "inline-flex w-fit shrink-0 items-center rounded-md",
+        "bg-card-raised px-2.5 py-0.5 font-mono text-caption font-medium tracking-tight whitespace-nowrap",
         "tabular-nums text-text-1",
         className,
       )}

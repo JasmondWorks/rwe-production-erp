@@ -11,8 +11,8 @@ import { cn } from "@/shared/lib/utils";
  */
 const buttonVariants = cva(
   cn(
-    "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md",
-    "text-body-sm font-medium transition-colors",
+    "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg",
+    "text-body-sm font-medium transition-[background-color,border-color,color,opacity,transform] active:translate-y-px",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
     "disabled:pointer-events-none disabled:opacity-50",
     "[&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
@@ -20,19 +20,20 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-accent text-primary-foreground hover:opacity-90",
-        secondary: "bg-card-fill text-text-1 hover:bg-card-hover",
+        default: "bg-accent font-semibold text-primary-foreground hover:opacity-90",
+        secondary:
+          "border border-card-line bg-card-raised text-text-1 hover:border-card-line-strong hover:bg-card-hover",
         outline:
-          "border border-card-line bg-transparent text-text-1 hover:bg-card-hover",
-        ghost: "text-text-1 hover:bg-card-hover",
-        destructive: "bg-coral text-destructive-foreground hover:opacity-90",
+          "border border-card-line-strong bg-surface/60 text-text-1 hover:bg-card-hover",
+        ghost: "text-text-2 hover:bg-card-hover hover:text-text-1",
+        destructive: "bg-coral font-semibold text-destructive-foreground hover:opacity-90",
         link: "text-accent underline-offset-4 hover:underline",
       },
       size: {
-        sm: "h-9 gap-1.5 px-3",
-        default: "h-11 px-4",
-        lg: "h-12 px-6 text-body",
-        icon: "size-11",
+        sm: "h-9 gap-1.5 px-3 text-[13px]",
+        default: "h-10 px-4",
+        lg: "h-11 px-5 text-body",
+        icon: "size-10",
         "icon-sm": "size-9",
       },
     },

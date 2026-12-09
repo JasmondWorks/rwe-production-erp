@@ -9,16 +9,19 @@ import { cn } from "@/shared/lib/utils";
  */
 
 export function H1({ className, ...props }: ComponentProps<"h1">) {
-  return <h1 className={cn("text-h2 text-text-1", className)} {...props} />;
+  return <h1 className={cn("text-h2 font-semibold text-text-1", className)} {...props} />;
 }
 
 export function H2({ className, ...props }: ComponentProps<"h2">) {
-  return <h2 className={cn("text-h3 text-text-1", className)} {...props} />;
+  return <h2 className={cn("text-h3 font-semibold text-text-1", className)} {...props} />;
 }
 
 export function H3({ className, ...props }: ComponentProps<"h3">) {
   return (
-    <h3 className={cn("text-card-title font-semibold text-text-1", className)} {...props} />
+    <h3
+      className={cn("text-card-title font-semibold text-text-1", className)}
+      {...props}
+    />
   );
 }
 
@@ -37,22 +40,22 @@ export function H5({ className, ...props }: ComponentProps<"h5">) {
 export function H6({ className, ...props }: ComponentProps<"h6">) {
   return (
     <h6
-      className={cn("text-caption font-semibold tracking-wide text-text-2", className)}
+      className={cn("text-label uppercase text-neutral-700", className)}
       {...props}
     />
   );
 }
 
 export function P({ className, ...props }: ComponentProps<"p">) {
-  return <p className={cn("text-body-sm text-text-2", className)} {...props} />;
+  return <p className={cn("text-body-sm font-normal text-text-2", className)} {...props} />;
 }
 
 export function Lead({ className, ...props }: ComponentProps<"p">) {
-  return <p className={cn("text-lead text-text-2", className)} {...props} />;
+  return <p className={cn("text-lead font-normal text-text-2", className)} {...props} />;
 }
 
 export function Muted({ className, ...props }: ComponentProps<"p">) {
-  return <p className={cn("text-caption text-text-3", className)} {...props} />;
+  return <p className={cn("text-caption font-normal text-text-3", className)} {...props} />;
 }
 
 export function Blockquote({ className, ...props }: ComponentProps<"blockquote">) {

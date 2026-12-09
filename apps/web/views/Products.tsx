@@ -22,8 +22,8 @@ import { Button } from "@/shared/ui/button";
 import { InputGroup } from "@/shared/ui/input-group";
 import Modal from "@/shared/ui/modal";
 import { Pagination, Table, type TableColumn } from "@/shared/ui/Table";
+import { PageHeader } from "@/shared/ui/page-header";
 import { toast } from "@/shared/ui/toast";
-import { H1, Muted } from "@/shared/ui/typography";
 import { useMasterDataQuery } from "@/widgets/master-data";
 
 export default function Products() {
@@ -155,27 +155,24 @@ export default function Products() {
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <H1 className="text-h3 md:text-h2">Products</H1>
-          <Muted>
-            What you build. A product needs a bill of materials before a
-            production run can start.
-          </Muted>
-        </div>
-        {canManage ? (
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditing(null);
-              setIsOpen(true);
-            }}
-          >
-            <Plus />
-            Add product
-          </Button>
-        ) : null}
-      </div>
+      <PageHeader
+        title="Products"
+        description="What you build. A product needs a bill of materials before a production run can start."
+        actions={
+          canManage ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditing(null);
+                setIsOpen(true);
+              }}
+            >
+              <Plus />
+              Add product
+            </Button>
+          ) : null
+        }
+      />
 
       <InputGroup
         label="Search"
