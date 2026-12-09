@@ -4,9 +4,12 @@
  *
  * The case: a bag holds 2 of a part the BOM takes 6 of per unit. Left alone
  * those 2 are stranded forever. Rolled over, they are combined with 4 from the
- * replacement into a bag holding exactly one unit's worth, which feeds exactly
- * one unit — so a recall on the old bag implicates ONE identifiable unit
- * rather than a whole sub-batch, and no stock is written off.
+ * replacement into a bridge holding exactly one unit's worth.
+ *
+ * The bridge is then consumed by an ORDINARY block, not by a sub-batch of one
+ * unit: finished units are logged in groups here, so a one-unit block would
+ * claim a board nobody could identify afterwards. The draw spans both bags and
+ * records each with its own quantity.
  *
  * Leaves fixtures behind: FinishedMovement refuses DELETE by design.
  */
@@ -93,52 +96,64 @@ async function main() {
   );
 
   const active = bridged.activeSources.find((s) => s.componentId === cap.id)!;
+  const bridgeBatchId = active.componentBatchId;
   check('the run now draws from a roll-over bag', active.isRollOver, true);
   check('holding exactly one unit worth', active.qtyRemaining, 6);
   check('the bridge code is an RO code', active.batchCode.startsWith('RO-'), true);
-  check('it can build exactly one unit', active.unitsAvailable, 1);
+  // unitsAvailable counts the bridge alone; maxUnitsNow counts what the run
+  // can really build, which now includes the bag queued behind it.
+  check('the bridge alone is one unit', active.unitsAvailable, 1);
+  // Bridge 6 + replacement 596 = 602 caps, good for 100 units — but the MCU
+  // bag has 98 left after the first two, and the tightest bag is the limit.
+  check('but the run can build on through the queued bag', bridged.maxUnitsNow, 98);
 
   const oldBag = await prisma.componentBatch.findUniqueOrThrow({ where: { id: capOld.id } });
   check('the old bag is now truly empty — nothing written off', oldBag.qtyRemaining, 0);
   const newBag = await prisma.componentBatch.findUniqueOrThrow({ where: { id: capNew.id } });
   check('the replacement gave up exactly the top-up', newBag.qtyRemaining, 600 - 4);
 
-  // Close out the single bridged unit.
+  // Close out an ORDINARY block of 10. The draw spans the bridge (6) and the
+  // bag queued behind it (54) inside ONE sub-batch — no one-unit block.
   const afterBridge = await productionService.closeSubBatch(
     run.id,
-    { goodQty: 1, scrapQty: 0, damagedComponents: [], note: undefined, endRun: false },
+    { goodQty: 10, scrapQty: 0, damagedComponents: [], note: undefined, endRun: false },
     user,
   );
-  check('the bridged unit is its own sub-batch', afterBridge.subBatches.length, 2);
+  check('the block is one sub-batch, not a unit then a block', afterBridge.subBatches.length, 2);
   check('nothing is left to swap', afterBridge.exhaustedSources.length, 0);
 
-  // THE AUTO-ADVANCE: the run must now be on the replacement, with no manual swap.
+  // THE AUTO-ADVANCE: the run must now be on the replacement, no manual swap.
   const nowActive = afterBridge.activeSources.find((s) => s.componentId === cap.id)!;
   check('the run moved itself onto the replacement', nowActive.batchCode, `${tag}-CAPNEW`);
-  // Bounded by the MCU bag, not the caps: 100 - 2 - 1 = 97 units left, against
-  // 596/6 = 99 for the replacement caps. The binding constraint is the point.
-  check('and can build again, bounded by the tightest bag', afterBridge.maxUnitsNow, 97);
 
-  // Provenance of the bridged unit must name BOTH original bags.
-  const bridgedSub = afterBridge.subBatches[1]!;
-  const capLine = bridgedSub.consumption.find((c) => c.sku === `${tag}-CAP`)!;
-  const parts = capLine.rollOverParts.map((p) => `${p.batchCode}:${p.qty}`).sort();
-  check('the bridged unit records both parents with quantities', parts,
+  // The block records BOTH bags for the capacitor, with exact quantities.
+  const block = afterBridge.subBatches[1]!;
+  const capRows = block.consumption
+    .filter((c) => c.sku === `${tag}-CAP`)
+    .map((c) => `${c.batchCode}:${c.qtyConsumed}`)
+    .sort();
+  check('the block draws from the bridge AND the next bag', capRows.length, 2);
+  check('with exact quantities per bag', capRows,
+    [`${tag}-CAPNEW:54`, capRows.find((r) => r.startsWith('RO-'))!].sort());
+
+  const bridgeRow = block.consumption.find((c) => c.batchCode.startsWith('RO-'))!;
+  check('the bridge supplied exactly one unit worth', bridgeRow.qtyConsumed, 6);
+  check('and still names both original bags', 
+    bridgeRow.rollOverParts.map((p) => `${p.batchCode}:${p.qty}`).sort(),
     [`${tag}-CAPNEW:4`, `${tag}-CAPOLD:2`].sort());
 
-  // THE RECALL PATH: tracing the old bag must reach the bridged unit.
+  // THE RECALL PATH: tracing the old bag must reach the block built through
+  // the bridge, not just the units it fed directly.
   const trace = await traceService.componentBatch(`${tag}-CAPOLD`);
-  const reached = trace.subBatches.map((s) => s.subBatchCode).sort();
-  check('recalling the old bag reaches BOTH the direct and the bridged unit',
-    reached.length, 2);
+  check('recalling the old bag reaches both the direct and the bridged block',
+    trace.subBatches.length, 2);
   check('and names the bridge it travelled through',
     trace.rollOverBridges.map((b) => b.qty), [2]);
 
-  // Backward from the bridged unit resolves through the bridge to real makers.
-  const back = await traceService.subBatch(bridgedSub.code);
-  const capRow = back.consumption.find((c) => c.component.sku === `${tag}-CAP`)!;
-  const makers = capRow.rollOverParts.map((p) => p.manufacturer).sort();
-  check('the bridged unit traces back to both real manufacturers', makers,
+  const back = await traceService.subBatch(block.code);
+  const tracedBridge = back.consumption.find((c) => c.batchCode.startsWith('RO-'))!;
+  check('the block traces back through the bridge to both real manufacturers',
+    tracedBridge.rollOverParts.map((p) => p.manufacturer).sort(),
     [`${tag} Murata`, `${tag} Samsung`].sort());
 
   // A roll-over bag must not be selectable by anything else.
@@ -148,7 +163,7 @@ async function main() {
       {
         productId: product.id, plannedQty: 1, note: undefined,
         sources: [
-          { componentId: cap.id, componentBatchId: active.componentBatchId },
+          { componentId: cap.id, componentBatchId: bridgeBatchId },
           { componentId: mcu.id, componentBatchId: mcuBag.id },
         ],
       },

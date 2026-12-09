@@ -408,6 +408,14 @@ model ProductionSubBatch {
 
 /// Immutable snapshot: which bag fed which component for this sub-batch, and
 /// how much came out of it. This is the row a recall query reads.
+///
+/// Usually ONE row per component. A sub-batch that spans a roll-over bridge
+/// has two: the bridge and the bag queued behind it, each with its own
+/// quantity. Forcing one row would have meant closing the bridge out as a
+/// sub-batch of a single unit, which a shop that logs finished units in
+/// groups cannot honour — the board carrying the bridged pieces would not be
+/// identifiable afterwards, and the record would claim a precision the floor
+/// could not deliver.
 model ProductionSubBatchSource {
   id               String @id @default(uuid())
   subBatchId       String
@@ -421,7 +429,8 @@ model ProductionSubBatchSource {
 
   subBatch ProductionSubBatch @relation(fields: [subBatchId], references: [id], onDelete: Cascade)
 
-  @@unique([subBatchId, componentId])
+  @@unique([subBatchId, componentId, componentBatchId])
+  @@index([subBatchId, componentId])
   @@index([componentBatchId])
 }
 
