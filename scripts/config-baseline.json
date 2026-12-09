@@ -3,7 +3,7 @@
   "configs": {
     "apps/api/eslint.config.mjs": 1759,
     "apps/web/eslint.config.mjs": 3620,
-    "apps/web/next.config.ts": 1081,
+    "apps/web/next.config.ts": 1874,
     "packages/contracts/eslint.config.mjs": 1131
   }
 }

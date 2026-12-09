@@ -29,6 +29,11 @@ export interface MasterDataRow {
 export interface MasterDataTableProps<T extends MasterDataRow, TForm extends FieldValues> {
   title: string;
   description: string;
+  /**
+   * Rendered inside a tab panel: the page already owns the H1, and a second
+   * one under it would break the heading order for assistive tech.
+   */
+  asPanel?: boolean;
   /** Singular, lower case: "manufacturer". Used in button and modal copy. */
   noun: string;
 
@@ -66,6 +71,7 @@ export interface MasterDataTableProps<T extends MasterDataRow, TForm extends Fie
 export function MasterDataTable<T extends MasterDataRow, TForm extends FieldValues>({
   title,
   description,
+  asPanel = false,
   noun,
   rows,
   meta,
@@ -118,10 +124,14 @@ export function MasterDataTable<T extends MasterDataRow, TForm extends FieldValu
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <H1 className="text-card-title">{title}</H1>
-          <Muted>{description}</Muted>
-        </div>
+        {asPanel ? (
+          <Muted className="max-w-prose">{description}</Muted>
+        ) : (
+          <div>
+            <H1 className="text-card-title">{title}</H1>
+            <Muted>{description}</Muted>
+          </div>
+        )}
         {canManage ? (
           <Button size="sm" onClick={onCreate}>
             <Plus />

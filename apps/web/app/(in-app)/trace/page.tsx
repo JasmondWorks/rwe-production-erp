@@ -7,7 +7,7 @@ import { roleCanAccess } from "@/shared/config/roles";
 import { ROUTES } from "@/shared/config/routes";
 import { Loader } from "@/shared/ui/loader";
 
-export const metadata = { title: "Trace" };
+export const metadata = { title: "Trace & Recall" };
 
 export default async function TracePage() {
   const user = await getSessionAction();

@@ -49,7 +49,7 @@ const columns: readonly TableColumn<Manufacturer>[] = [
  * Manufacturers exist as entities so a finished unit can be traced back to who
  * made its parts — they are never typed free-hand on a delivery.
  */
-export default function Manufacturers() {
+export function ManufacturersPanel() {
   const { role } = useAuth();
   const canManage = role === "ADMIN" || role === "STORE";
 
@@ -102,6 +102,7 @@ export default function Manufacturers() {
 
   return (
     <MasterDataTable
+      asPanel
       title="Manufacturers"
       description="Who made the part. Distinct from the supplier you bought it from — both are recorded on every batch."
       noun="manufacturer"

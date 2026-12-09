@@ -1,13 +1,13 @@
 "use client";
 
 import { useQueryState } from "nuqs";
-import { Boxes, PackageSearch } from "lucide-react";
+import { Boxes, FolderTree, PackageSearch } from "lucide-react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { H1, Muted } from "@/shared/ui/typography";
-import { BagsPanel, ComponentsPanel } from "@/widgets/inventory";
+import { BagsPanel, CategoriesPanel, ComponentsPanel } from "@/widgets/inventory";
 
-const TABS = ["bags", "components"] as const;
+const TABS = ["bags", "components", "categories"] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -47,6 +47,10 @@ export default function Inventory() {
             <Boxes className="size-4" aria-hidden />
             Components
           </TabsTrigger>
+          <TabsTrigger value="categories">
+            <FolderTree className="size-4" aria-hidden />
+            Categories
+          </TabsTrigger>
         </TabsList>
 
         {/* Mounted only while selected: each panel owns queries and URL state,
@@ -54,6 +58,9 @@ export default function Inventory() {
         <TabsContent value="bags">{active === "bags" ? <BagsPanel /> : null}</TabsContent>
         <TabsContent value="components">
           {active === "components" ? <ComponentsPanel /> : null}
+        </TabsContent>
+        <TabsContent value="categories">
+          {active === "categories" ? <CategoriesPanel /> : null}
         </TabsContent>
       </Tabs>
     </section>

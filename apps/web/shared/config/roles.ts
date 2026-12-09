@@ -21,11 +21,7 @@ export const roleAccessMap: Record<Role, string[]> = {
     ROUTES.DASHBOARD,
     ROUTES.INVENTORY,
     `${ROUTES.INVENTORY}/*`,
-    ROUTES.SETUP,
-    ROUTES.CATEGORIES,
-    ROUTES.MANUFACTURERS,
-    ROUTES.SUPPLIERS,
-    `${ROUTES.SUPPLIERS}/*`,
+    ROUTES.SOURCES,
     ROUTES.PRODUCTS,
     `${ROUTES.PRODUCTS}/*`,
     ROUTES.PRODUCTION,
@@ -34,11 +30,12 @@ export const roleAccessMap: Record<Role, string[]> = {
   ],
   PRODUCTION: [
     ROUTES.DASHBOARD,
-    ROUTES.SETUP,
-    ROUTES.CATEGORIES,
-    ROUTES.MANUFACTURERS,
     ROUTES.PRODUCTS,
     `${ROUTES.PRODUCTS}/*`,
+    // Manufacturers are readable by production (FRD VIEW_MANUFACTURERS), and
+    // they live under /sources — so the route is allowed and the Suppliers
+    // TAB is hidden instead. Suppliers are store/admin only.
+    ROUTES.SOURCES,
     // Production reads the shelf but does not log bags onto it, so INVENTORY
     // is listed WITHOUT its children — /inventory/new is intake, a store job.
     ROUTES.INVENTORY,

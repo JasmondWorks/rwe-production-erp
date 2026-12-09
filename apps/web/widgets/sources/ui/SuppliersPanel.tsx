@@ -40,7 +40,7 @@ const columns: readonly TableColumn<Supplier>[] = [
   },
 ];
 
-export default function Suppliers() {
+export function SuppliersPanel() {
   const { role } = useAuth();
   const canManage = role === "ADMIN" || role === "STORE";
 
@@ -92,6 +92,7 @@ export default function Suppliers() {
 
   return (
     <MasterDataTable
+      asPanel
       title="Suppliers"
       description="Who you buy components from — recorded on every batch alongside the manufacturer who made it."
       noun="supplier"

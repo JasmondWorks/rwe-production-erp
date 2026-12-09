@@ -14,22 +14,26 @@ const nextConfig: NextConfig = {
   partialPrefetching: false,
 
   /**
-   * Same-origin proxy (D-04). The browser only ever talks to the web origin, so
-   * erp_session is a first-party cookie, SameSite=Lax holds, and production
-   * needs no CORS setup — it works on a bare IP.
-   */
-  /**
-   * The nav collapsed to five links and these paths moved. Redirecting rather
-   * than deleting keeps existing bookmarks and printed links working.
+   * The nav collapsed to six links and these paths moved. Redirecting rather
+   * than deleting keeps existing bookmarks and printed labels working.
    */
   async redirects() {
     return [
       { source: "/stock", destination: "/inventory", permanent: false },
       { source: "/stock/new", destination: "/inventory/new", permanent: false },
       { source: "/components", destination: "/inventory?tab=components", permanent: false },
+      { source: "/categories", destination: "/inventory?tab=categories", permanent: false },
+      { source: "/suppliers", destination: "/sources", permanent: false },
+      { source: "/manufacturers", destination: "/sources?tab=manufacturers", permanent: false },
+      { source: "/setup", destination: "/sources", permanent: false },
     ];
   },
 
+  /**
+   * Same-origin proxy (D-04). The browser only ever talks to the web origin, so
+   * erp_session is a first-party cookie, SameSite=Lax holds, and production
+   * needs no CORS setup — it works on a bare IP.
+   */
   async rewrites() {
     return [
       { source: "/api/v1/:path*", destination: `${apiInternalUrl}/api/v1/:path*` },

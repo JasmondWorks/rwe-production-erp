@@ -36,7 +36,7 @@ const columns: readonly TableColumn<Category>[] = [
 ];
 
 /** Categories group components by kind; a component is a type and value within one. */
-export default function Categories() {
+export function CategoriesPanel() {
   const { role } = useAuth();
   const canManage = role === "ADMIN" || role === "STORE";
 
@@ -84,6 +84,7 @@ export default function Categories() {
 
   return (
     <MasterDataTable
+      asPanel
       title="Categories"
       description="Capacitors, resistors, semiconductors. A component is a specific type and value inside a category."
       noun="category"

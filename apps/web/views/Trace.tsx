@@ -20,7 +20,7 @@ import { Loader } from "@/shared/ui/loader";
 import { H1, H3, Muted, P } from "@/shared/ui/typography";
 
 /**
- * Trace by code.
+ * Trace & Recall — the two directions of the same chain.
  *
  * The user has a physical label in hand — a bag code or a unit ID — and should
  * not have to know which endpoint that implies. The prefix decides, and the
@@ -42,7 +42,7 @@ export default function Trace() {
   return (
     <section className="flex flex-col gap-6">
       <div>
-        <H1 className="text-card-title">Trace</H1>
+        <H1 className="text-card-title">Trace &amp; Recall</H1>
         <Muted>
           Enter a bag code (CB-…) to find every unit containing it, or a unit ID
           (PB-…-A) to see exactly what went into it.

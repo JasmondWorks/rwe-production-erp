@@ -10,12 +10,11 @@ export const ROUTES = {
   PRODUCTION: "/production",
   TRACE: "/trace",
 
-  // Master data, reached through /setup rather than the primary nav.
-  SETUP: "/setup",
-  CATEGORIES: "/categories",
-  MANUFACTURERS: "/manufacturers",
-  SUPPLIERS: "/suppliers",
+  // Who made a part and who sold it — two tabs under one screen.
+  SOURCES: "/sources",
   PRODUCTS: "/products",
+
+  // Administration of WHO uses the system: the header account menu, not nav.
   USERS: "/users",
 
   UNAUTHORIZED: "/unauthorized",
@@ -32,6 +31,12 @@ export type Route = (typeof ROUTES)[keyof typeof ROUTES];
 export const INVENTORY_TABS = {
   BAGS: ROUTES.INVENTORY,
   COMPONENTS: `${ROUTES.INVENTORY}?tab=components`,
+  CATEGORIES: `${ROUTES.INVENTORY}?tab=categories`,
+} as const;
+
+export const SOURCE_TABS = {
+  SUPPLIERS: ROUTES.SOURCES,
+  MANUFACTURERS: `${ROUTES.SOURCES}?tab=manufacturers`,
 } as const;
 
 /** Guests only — an authenticated user is bounced to the dashboard. */
