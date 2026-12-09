@@ -26,13 +26,46 @@
   --color-destructive: var(--coral);
   --color-destructive-foreground: var(--destructive-fg);
   --color-border: var(--card-line);
-  --color-input: var(--card-line);
+  --color-input: var(--card-line-strong);
   --color-ring: var(--accent-border);
 
-  /* ---- our own roles as first-class utilities ---- */
+  /* ---- UI Design OS brand, neutral & semantic scales ---- */
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-900: var(--brand-900);
+
+  --color-neutral-50: var(--neutral-50);
+  --color-neutral-100: var(--neutral-100);
+  --color-neutral-200: var(--neutral-200);
+  --color-neutral-300: var(--neutral-300);
+  --color-neutral-400: var(--neutral-400);
+  --color-neutral-500: var(--neutral-500);
+  --color-neutral-600: var(--neutral-600);
+  --color-neutral-700: var(--neutral-700);
+  --color-neutral-900: var(--neutral-900);
+
+  --color-success-50: var(--success-50);
+  --color-success-600: var(--success-600);
+  --color-success-900: var(--success-900);
+  --color-warning-50: var(--warning-50);
+  --color-warning-600: var(--warning-600);
+  --color-warning-900: var(--warning-900);
+  --color-danger-50: var(--danger-50);
+  --color-danger-600: var(--danger-600);
+  --color-danger-900: var(--danger-900);
+
+  /* ---- semantic role aliases ---- */
   --color-base: var(--base);
   --color-surface: var(--surface);
   --color-sidebar-bg: var(--sidebar-bg);
+  --color-sidebar-fg: var(--sidebar-fg);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-active: var(--sidebar-active);
   --color-topbar-bg: var(--topbar-bg);
   --color-card-fill: var(--card-fill);
   --color-card-hover: var(--card-hover);
@@ -41,154 +74,255 @@
   --color-card-line-strong: var(--card-line-strong);
   --color-accent-tint: var(--accent-tint);
   --color-accent-border: var(--accent-border);
+  --color-accent-text: var(--accent-text);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-success-border: var(--success-border);
+  --color-success-text: var(--success-text);
   --color-info: var(--info);
   --color-info-tint: var(--info-tint);
   --color-info-border: var(--info-border);
+  --color-info-text: var(--info-text);
   --color-coral: var(--coral);
   --color-coral-text: var(--coral-text);
   --color-coral-soft: var(--coral-soft);
   --color-coral-border: var(--coral-border);
   --color-amber: var(--amber);
+  --color-amber-text: var(--amber-text);
   --color-amber-soft: var(--amber-soft);
   --color-amber-border: var(--amber-border);
   --color-text-1: var(--text-1);
   --color-text-2: var(--text-2);
   --color-text-3: var(--text-3);
 
-  --font-sans: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont,
+  --font-sans: var(--font-ibm-plex-sans), system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: var(--font-mono-geist), ui-monospace, SFMono-Regular, Menlo,
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo,
     monospace;
 
-  --radius-sm: var(--radius-sm);
-  --radius-md: var(--radius-md);
-  --radius-lg: var(--radius-lg);
-  --radius-xl: calc(var(--radius-lg) + 4px);
-  --radius-2xl: calc(var(--radius-lg) + 8px);
-
-  --container-site: 1200px;
-
-  /* ---- type scale ---- */
-  --text-display: 60px;
-  --text-display--line-height: 1.04;
-  --text-display--letter-spacing: -0.03em;
-  --text-display--font-weight: 800;
-  --text-h2: 42px;
-  --text-h2--line-height: 1.1;
-  --text-h2--letter-spacing: -0.025em;
-  --text-h2--font-weight: 800;
-  --text-h3: 28px;
-  --text-h3--line-height: 1.2;
-  --text-h3--font-weight: 800;
-  --text-card-title: 20px;
-  --text-card-title--line-height: 1.3;
-  --text-lead: 19px;
-  --text-lead--line-height: 1.6;
-  --text-body: 16px;
-  --text-body--line-height: 1.6;
-  --text-body-sm: 15px;
-  --text-caption: 13.5px;
-}
-
-/* ---- DARK (default) ---- */
-:root,
-.dark {
-  color-scheme: dark;
-
-  /* EDIT: the two brand hues */
-  --brand-1: #1fd97a;
-  --brand-2: #38bdf8;
-
-  --base: #0b1620;
-  --surface: #0f1d29;
-  --sidebar-bg: #091219;
-  --topbar-bg: #091219;
-
-  --card-line: rgba(255, 255, 255, 0.14);
-  --card-line-strong: rgba(255, 255, 255, 0.3);
-  --card-fill: rgba(255, 255, 255, 0.035);
-  --card-hover: rgba(255, 255, 255, 0.07);
-  --card-raised: rgba(255, 255, 255, 0.055);
-
-  /* EDIT: role aliases */
-  --accent: var(--brand-1);
-  --accent-tint: rgba(31, 217, 122, 0.14);
-  --accent-border: rgba(31, 217, 122, 0.38);
-  --info: var(--brand-2);
-  --info-tint: rgba(56, 189, 248, 0.14);
-  --info-border: rgba(56, 189, 248, 0.38);
-
-  --coral: #ff6857;
-  /* --coral itself is only 4.1:1 on its own tint; this is the readable
-     sibling for TEXT on coral-soft. Amber and info already clear 4.5:1. */
-  --coral-text: #ff9a8e;
-  --coral-soft: rgba(255, 104, 87, 0.16);
-  --coral-border: rgba(255, 104, 87, 0.38);
-
-  /* Stock health and scrap warnings need a third signal colour. */
-  --amber: #f5b945;
-  --amber-soft: rgba(245, 185, 69, 0.16);
-  --amber-border: rgba(245, 185, 69, 0.38);
-
-  --text-1: #ffffff;
-  --text-2: rgba(255, 255, 255, 0.68);
-  /* 0.44 composited to 4.37:1 on base and 4.12:1 inside an input —
-     both under the 4.5:1 floor for body and placeholder text. */
-  --text-3: rgba(255, 255, 255, 0.52);
-
-  --primary-fg: #06231a;
-  /* Bright coral: white is 2.85:1 on it, dark ink is 6.44:1. */
-  --destructive-fg: #2a0a06;
-
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
   --radius-lg: 16px;
-  --radius-md: 12px;
-  --radius-sm: 8px;
+  --radius-xl: 16px;
+  --radius-2xl: 16px;
+
+  --shadow-level-1: var(--shadow-1);
+  --shadow-level-2: var(--shadow-2);
+  --shadow-level-3: var(--shadow-3);
+
+  --container-site: 1280px;
+
+  /* ---- type scale (400 & 600 weights only) ---- */
+  --text-display: 28px;
+  --text-display--line-height: 1.2;
+  --text-display--letter-spacing: -0.5px;
+  --text-display--font-weight: 600;
+  --text-h2: 22px;
+  --text-h2--line-height: 1.25;
+  --text-h2--letter-spacing: -0.3px;
+  --text-h2--font-weight: 600;
+  --text-h3: 18px;
+  --text-h3--line-height: 1.3;
+  --text-h3--letter-spacing: -0.2px;
+  --text-h3--font-weight: 600;
+  --text-card-title: 18px;
+  --text-card-title--line-height: 1.3;
+  --text-lead: 16px;
+  --text-lead--line-height: 1.65;
+  --text-body: 16px;
+  --text-body--line-height: 1.65;
+  --text-body-sm: 14px;
+  --text-body-sm--line-height: 1.65;
+  --text-label: 12px;
+  --text-label--line-height: 1.4;
+  --text-label--letter-spacing: 0.04em;
+  --text-label--font-weight: 600;
+  --text-caption: 12px;
+  --text-caption--line-height: 1.5;
+  --text-micro: 11px;
+  --text-micro--line-height: 1.4;
 }
 
-/* ---- LIGHT (opaque slate, not alpha) ---- */
+/* ---- LIGHT (default — brand hue 224) ---- */
+:root,
 .light {
   color-scheme: light;
 
-  --base: #f8fafc;
+  --brand-50: hsl(224 80% 96%);
+  --brand-100: hsl(224 70% 91%);
+  --brand-500: hsl(224 60% 55%);
+  --brand-600: hsl(224 58% 47%);
+  --brand-700: hsl(224 58% 39%);
+  --brand-900: hsl(224 62% 18%);
+
+  --neutral-50: hsl(224 14% 98%);
+  --neutral-100: hsl(224 12% 95%);
+  --neutral-200: hsl(224 10% 90%);
+  --neutral-300: hsl(224 8% 82%);
+  --neutral-400: hsl(224 6% 62%);
+  --neutral-500: hsl(224 6% 48%);
+  --neutral-600: hsl(224 6% 36%);
+  --neutral-700: hsl(224 6% 28%);
+  --neutral-900: hsl(224 8% 12%);
+
+  --success-50: hsl(152 70% 95%);
+  --success-600: hsl(152 58% 32%);
+  --success-900: hsl(152 65% 12%);
+
+  --warning-50: hsl(38 90% 95%);
+  --warning-600: hsl(38 85% 38%);
+  --warning-900: hsl(38 88% 14%);
+
+  --danger-50: hsl(4 80% 96%);
+  --danger-600: hsl(4 72% 42%);
+  --danger-900: hsl(4 78% 14%);
+
+  --base: var(--neutral-50);
   --surface: #ffffff;
   --sidebar-bg: #ffffff;
+  --sidebar-fg: var(--neutral-900);
+  --sidebar-muted: var(--neutral-700);
+  --sidebar-border: var(--neutral-200);
+  --sidebar-hover: var(--neutral-100);
+  --sidebar-active: var(--neutral-100);
   --topbar-bg: #ffffff;
 
-  --card-line: #e2e8f0;
-  --card-line-strong: #cbd5e1;
-  --card-fill: #f1f5f9;
-  --card-hover: #e2e8f0;
-  --card-raised: #ffffff;
+  --card-line: var(--neutral-200);
+  --card-line-strong: var(--neutral-300);
+  --card-fill: var(--neutral-100);
+  --card-hover: var(--neutral-100);
+  --card-raised: var(--neutral-100);
 
-  --accent: #047857;
-  --accent-tint: rgba(4, 120, 87, 0.1);
-  --accent-border: rgba(4, 120, 87, 0.3);
-  --info: #0284c7;
-  --info-tint: rgba(2, 132, 199, 0.1);
-  --info-border: rgba(2, 132, 199, 0.3);
+  --accent: var(--brand-600);
+  --accent-tint: var(--brand-50);
+  --accent-border: var(--brand-500);
+  --accent-text: var(--brand-900);
 
-  --coral: #e11d48;
-  /* 4.0:1 on its own tint in this theme, so text goes darker rather than lighter. */
-  --coral-text: #ab1134;
-  --coral-soft: rgba(225, 29, 72, 0.1);
-  --coral-border: rgba(225, 29, 72, 0.3);
+  --success: var(--success-600);
+  --success-tint: var(--success-50);
+  --success-border: var(--success-600);
+  --success-text: var(--success-900);
 
-  --amber: #b45309;
-  --amber-soft: rgba(180, 83, 9, 0.1);
-  --amber-border: rgba(180, 83, 9, 0.3);
+  --info: var(--brand-500);
+  --info-tint: var(--brand-50);
+  --info-border: var(--brand-500);
+  --info-text: var(--brand-900);
 
-  --text-1: #0f172a;
-  --text-2: #475569;
-  /* Was #64748b: 4.34:1 on --card-fill, under the 4.5:1 floor. */
-  --text-3: #5d6b80;
+  --coral: var(--danger-600);
+  --coral-text: var(--danger-900);
+  --coral-soft: var(--danger-50);
+  --coral-border: var(--danger-600);
+
+  --amber: var(--warning-600);
+  --amber-text: var(--warning-900);
+  --amber-soft: var(--warning-50);
+  --amber-border: var(--warning-600);
+
+  --text-1: var(--neutral-900);
+  --text-2: var(--neutral-500);
+  --text-3: var(--neutral-500);
 
   --primary-fg: #ffffff;
-  /* Deep crimson: white is 4.7:1, dark ink only 3.91:1 — inverted. */
   --destructive-fg: #ffffff;
 
+  --shadow-1: 0 1px 2px hsla(224, 30%, 15%, 0.06), 0 1px 4px hsla(224, 30%, 15%, 0.04);
+  --shadow-2: 0 2px 8px hsla(224, 30%, 15%, 0.08), 0 4px 16px hsla(224, 30%, 15%, 0.06);
+  --shadow-3: 0 8px 24px hsla(224, 30%, 15%, 0.10), 0 16px 48px hsla(224, 30%, 15%, 0.08);
+
   --radius-lg: 16px;
-  --radius-md: 12px;
-  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-sm: 6px;
+}
+
+/* ---- DARK (toggleable) ---- */
+.dark {
+  color-scheme: dark;
+
+  --brand-50: hsl(224 45% 18%);
+  --brand-100: hsl(224 42% 24%);
+  --brand-500: hsl(224 72% 64%);
+  --brand-600: hsl(224 78% 66%);
+  --brand-700: hsl(224 78% 58%);
+  --brand-900: hsl(224 85% 90%);
+
+  --neutral-50: hsl(224 16% 8%);
+  --neutral-100: hsl(224 14% 13%);
+  --neutral-200: hsl(224 12% 20%);
+  --neutral-300: hsl(224 10% 28%);
+  --neutral-400: hsl(224 8% 52%);
+  --neutral-500: hsl(224 8% 66%);
+  --neutral-600: hsl(224 8% 72%);
+  --neutral-700: hsl(224 10% 80%);
+  --neutral-900: hsl(224 14% 95%);
+
+  --success-50: hsl(152 38% 16%);
+  --success-600: hsl(152 60% 52%);
+  --success-900: hsl(152 70% 88%);
+
+  --warning-50: hsl(38 45% 17%);
+  --warning-600: hsl(38 85% 60%);
+  --warning-900: hsl(38 90% 88%);
+
+  --danger-50: hsl(4 42% 18%);
+  --danger-600: hsl(4 78% 64%);
+  --danger-900: hsl(4 85% 90%);
+
+  --base: var(--neutral-50);
+  --surface: hsl(224 15% 11%);
+  --sidebar-bg: hsl(224 15% 10%);
+  --sidebar-fg: var(--neutral-900);
+  --sidebar-muted: var(--neutral-700);
+  --sidebar-border: var(--neutral-200);
+  --sidebar-hover: var(--neutral-100);
+  --sidebar-active: var(--neutral-100);
+  --topbar-bg: hsl(224 15% 10%);
+
+  --card-line: var(--neutral-200);
+  --card-line-strong: var(--neutral-300);
+  --card-fill: var(--neutral-100);
+  --card-hover: hsl(224 14% 16%);
+  --card-raised: hsl(224 14% 18%);
+
+  --accent: var(--brand-600);
+  --accent-tint: var(--brand-50);
+  --accent-border: var(--brand-500);
+  --accent-text: var(--brand-900);
+
+  --success: var(--success-600);
+  --success-tint: var(--success-50);
+  --success-border: var(--success-600);
+  --success-text: var(--success-900);
+
+  --info: var(--brand-500);
+  --info-tint: var(--brand-50);
+  --info-border: var(--brand-500);
+  --info-text: var(--brand-900);
+
+  --coral: var(--danger-600);
+  --coral-text: var(--danger-900);
+  --coral-soft: var(--danger-50);
+  --coral-border: var(--danger-600);
+
+  --amber: var(--warning-600);
+  --amber-text: var(--warning-900);
+  --amber-soft: var(--warning-50);
+  --amber-border: var(--warning-600);
+
+  --text-1: var(--neutral-900);
+  --text-2: var(--neutral-500);
+  --text-3: var(--neutral-500);
+
+  --primary-fg: #ffffff;
+  --destructive-fg: #ffffff;
+
+  --shadow-1: 0 1px 2px hsla(224, 50%, 3%, 0.40), 0 1px 4px hsla(224, 50%, 3%, 0.30);
+  --shadow-2: 0 2px 8px hsla(224, 50%, 3%, 0.45), 0 4px 16px hsla(224, 50%, 3%, 0.35);
+  --shadow-3: 0 8px 24px hsla(224, 50%, 3%, 0.55), 0 16px 48px hsla(224, 50%, 3%, 0.45);
+
+  --radius-lg: 16px;
+  --radius-md: 10px;
+  --radius-sm: 6px;
 }
 
 @layer base {
@@ -217,8 +351,24 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--brand-500);
     outline-offset: 2px;
+    box-shadow: 0 0 0 3px var(--brand-50);
+  }
+
+  /* Every icon is Lucide at 1.5px stroke. */
+  svg.lucide {
+    stroke-width: 1.5;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 
   * {

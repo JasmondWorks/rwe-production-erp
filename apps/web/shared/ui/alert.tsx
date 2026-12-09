@@ -5,16 +5,16 @@ import { cn } from "@/shared/lib/utils";
 
 const alertVariants = cva(
   cn(
-    "relative grid w-full grid-cols-[0_1fr] items-start gap-y-1 rounded-md border px-4 py-3 text-body-sm",
+    "relative grid w-full grid-cols-[0_1fr] items-start gap-y-1 rounded-xl border px-4 py-3.5 text-body-sm",
     "has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3",
     "[&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
   ),
   {
     variants: {
       variant: {
-        default: "border-card-line bg-card-fill text-text-2",
+        default: "border-card-line bg-surface text-text-2",
         destructive: "border-coral-border bg-coral-soft text-coral-text",
-        success: "border-accent-border bg-accent-tint text-accent",
+        success: "border-success-border bg-success-tint text-success",
         warning: "border-amber-border bg-amber-soft text-amber",
         info: "border-info-border bg-info-tint text-info",
       },

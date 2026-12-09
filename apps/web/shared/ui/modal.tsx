@@ -61,7 +61,7 @@ export default function Modal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         className={cn(
-          "max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-lg bg-surface p-6",
+          "max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-xl border-card-line-strong bg-surface p-6",
           !hasWidthOverride && "sm:max-w-md",
           className,
         )}

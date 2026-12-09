@@ -8,16 +8,17 @@ import { cn } from "@/shared/lib/utils";
  * low-stock flag is one edit in globals.css.
  */
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-caption font-medium whitespace-nowrap",
+  "inline-flex w-fit shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-[12px] font-medium leading-tight whitespace-nowrap [&>svg]:size-3",
   {
     variants: {
       variant: {
-        default: "border-accent-border bg-accent-tint text-accent",
-        secondary: "border-transparent bg-card-fill text-text-2",
-        outline: "border-card-line text-text-2",
-        destructive: "border-coral-border bg-coral-soft text-coral-text",
-        info: "border-info-border bg-info-tint text-info",
-        warning: "border-amber-border bg-amber-soft text-amber",
+        default: "bg-success-tint text-success",
+        accent: "bg-accent-tint text-accent",
+        secondary: "bg-card-raised text-text-2",
+        outline: "bg-card-fill text-text-2",
+        destructive: "bg-coral-soft text-coral-text",
+        info: "bg-info-tint text-info",
+        warning: "bg-amber-soft text-amber",
       },
     },
     defaultVariants: { variant: "default" },

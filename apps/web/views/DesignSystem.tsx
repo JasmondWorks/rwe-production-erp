@@ -86,6 +86,8 @@ const TOKENS = [
   "bg-card-raised",
   "bg-accent",
   "bg-accent-tint",
+  "bg-success",
+  "bg-success-tint",
   "bg-info",
   "bg-info-tint",
   "bg-coral",
@@ -109,7 +111,7 @@ function Section({
         <H2 className="text-card-title">{title}</H2>
         {note ? <Muted>{note}</Muted> : null}
       </div>
-      <div className="flex flex-col gap-4 rounded-lg border border-card-line bg-card-fill p-4">
+      <div className="flex flex-col gap-4 rounded-xl border border-card-line bg-surface p-5">
         {children}
       </div>
     </section>

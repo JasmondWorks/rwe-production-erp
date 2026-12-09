@@ -39,9 +39,9 @@ export function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        'flex w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-2',
-        'text-sm text-foreground whitespace-nowrap transition-[color,box-shadow] outline-none',
-        'data-[size=default]:h-10 data-[size=sm]:h-8',
+        'flex w-full items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 py-2',
+        'text-sm text-foreground whitespace-nowrap transition-colors outline-none hover:border-card-line-strong',
+        'data-[size=default]:h-10 data-[size=sm]:h-9',
         'data-[placeholder]:text-muted-foreground',
         'focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         'disabled:cursor-not-allowed disabled:opacity-50',

@@ -1,10 +1,6 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-
 import { AddBatchForm } from "@/features/inventory/add-batch";
 import { ROUTES } from "@/shared/config/routes";
-import { Button } from "@/shared/ui/button";
-import { H1, Muted } from "@/shared/ui/typography";
+import { PageHeader } from "@/shared/ui/page-header";
 
 /**
  * Add to inventory — one bag, one printed code.
@@ -14,22 +10,13 @@ import { H1, Muted } from "@/shared/ui/typography";
  */
 export default function AddToInventory() {
   return (
-    <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <Button asChild variant="ghost" size="sm" className="self-start">
-          <Link href={ROUTES.INVENTORY}>
-            <ArrowLeft />
-            Inventory
-          </Link>
-        </Button>
-        <div>
-          <H1 className="text-h3 md:text-h2">Add to inventory</H1>
-          <Muted>
-            One bag, carton or reel at a time. Saving mints the code that goes
-            on the label and follows it into production.
-          </Muted>
-        </div>
-      </div>
+    <section className="flex max-w-4xl flex-col gap-6">
+      <PageHeader
+        backHref={ROUTES.INVENTORY}
+        backLabel="Inventory"
+        title="Add to inventory"
+        description="One bag, carton or reel at a time. Saving mints the code that goes on the label and follows it into production."
+      />
 
       <AddBatchForm />
     </section>

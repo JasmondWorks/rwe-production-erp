@@ -1,32 +1,74 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRightLeft, PackageSearch, TriangleAlert } from "lucide-react";
+import {
+  ArrowRightLeft,
+  Boxes,
+  CheckCircle2,
+  Factory,
+  PackageCheck,
+  PackageSearch,
+  Plus,
+  TriangleAlert,
+} from "lucide-react";
 
+import { BatchCodeTag } from "@/entities/component-batch";
 import { useDashboard } from "@/entities/dashboard";
 import { useAuth } from "@/shared/auth/AuthProvider";
 import { ROLE_LABELS } from "@/shared/config/roles";
 import { INVENTORY_TABS, ROUTES } from "@/shared/config/routes";
-import { formatDate } from "@/shared/lib/utils";
+import { cn, formatDate } from "@/shared/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Badge } from "@/shared/ui/badge";
-import { Card, CardContent, CardHeader } from "@/shared/ui/card";
+import { Button } from "@/shared/ui/button";
+import { Card } from "@/shared/ui/card";
 import { ErrorStateAlert } from "@/shared/ui/error-alert";
+import { PageHeader } from "@/shared/ui/page-header";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { H1, H3, H6, Muted } from "@/shared/ui/typography";
+import { H3, Muted } from "@/shared/ui/typography";
 
 export default function Dashboard() {
   const { user, role } = useAuth();
   const { summary, isLoading, isError, error, refetch } = useDashboard();
 
+  const canAddBag = role === "ADMIN" || role === "STORE";
+  const canStartRun = role === "ADMIN" || role === "PRODUCTION";
+
+  const finishedTotal = summary
+    ? summary.finishedStock.reduce((total, row) => total + row.onHand, 0)
+    : 0;
+
   return (
     <section className="flex flex-col gap-6">
-      <div>
-        <H1 className="text-h3 md:text-h2">
-          Welcome back{user ? `, ${user.name.split(" ")[0]}` : ""}
-        </H1>
-        <Muted>{role ? `Signed in as ${ROLE_LABELS[role]}.` : null}</Muted>
-      </div>
+      <PageHeader
+        title="Operations overview"
+        description={
+          user && role
+            ? `Signed in as ${user.name} (${ROLE_LABELS[role]})`
+            : undefined
+        }
+        badge={role ? <Badge variant="secondary">{ROLE_LABELS[role]}</Badge> : null}
+        actions={
+          <>
+            {canAddBag ? (
+              <Button variant="secondary" size="sm" asChild>
+                <Link href={`${ROUTES.INVENTORY}/new`}>
+                  <Plus />
+                  Log bag
+                </Link>
+              </Button>
+            ) : null}
+            {canStartRun ? (
+              <Button size="sm" asChild>
+                <Link href={`${ROUTES.PRODUCTION}/new`}>
+                  <Factory />
+                  Start run
+                </Link>
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
       {isError ? (
         <ErrorStateAlert
@@ -39,7 +81,7 @@ export default function Dashboard() {
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[0, 1, 2, 3].map((index) => (
-            <Skeleton key={index} className="h-28 w-full" />
+            <Skeleton key={index} className="h-32 w-full rounded-xl" />
           ))}
         </div>
       ) : null}
@@ -59,7 +101,7 @@ export default function Dashboard() {
                     <Link
                       key={run.id}
                       href={`${ROUTES.PRODUCTION}/${run.id}`}
-                      className="block text-text-1 underline-offset-4 hover:underline"
+                      className="block font-mono text-caption text-text-1 underline-offset-4 hover:underline"
                     >
                       {run.code} — {run.exhaustedSources} batch(es) empty
                     </Link>
@@ -69,87 +111,143 @@ export default function Dashboard() {
           ) : null}
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card className="gap-1">
-              <CardHeader>
-                <H6>Low stock</H6>
-                <Muted>At or below reorder level</Muted>
-              </CardHeader>
-              <CardContent>
+            <Card className="gap-3 border-0 bg-card-fill p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-caption font-medium text-text-2">Low stock</span>
+                  <p className="text-[12px] text-text-3">At or below reorder level</p>
+                </div>
                 <span
-                  className={`numeric text-h3 ${
-                    summary.lowStock.count > 0 ? "text-amber" : "text-text-1"
-                  }`}
+                  className={cn(
+                    "flex size-8 shrink-0 items-center justify-center rounded-lg",
+                    summary.lowStock.count > 0
+                      ? "bg-amber-soft text-amber"
+                      : "bg-success-tint text-success",
+                  )}
+                >
+                  {summary.lowStock.count > 0 ? (
+                    <TriangleAlert className="size-4" aria-hidden />
+                  ) : (
+                    <CheckCircle2 className="size-4" aria-hidden />
+                  )}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between">
+                <span
+                  className={cn(
+                    "numeric text-[30px] font-bold leading-none tracking-tight",
+                    summary.lowStock.count > 0 ? "text-amber" : "text-text-1",
+                  )}
                 >
                   {summary.lowStock.count}
                 </span>
-              </CardContent>
+                <Link
+                  href={INVENTORY_TABS.COMPONENTS}
+                  className="text-caption font-medium text-text-3 transition-colors hover:text-accent"
+                >
+                  View parts
+                </Link>
+              </div>
             </Card>
 
-            <Card className="gap-1">
-              <CardHeader>
-                <H6>Runs in progress</H6>
-                <Muted>Currently producing</Muted>
-              </CardHeader>
-              <CardContent>
-                <span className="numeric text-h3 text-text-1">
+            <Card className="gap-3 border-0 bg-card-fill p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-caption font-medium text-text-2">Runs in progress</span>
+                  <p className="text-[12px] text-text-3">Active assembly batches</p>
+                </div>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-info-tint text-info">
+                  <Factory className="size-4" aria-hidden />
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between">
+                <span className="numeric text-[30px] font-bold leading-none tracking-tight text-text-1">
                   {summary.activeRuns.count}
                 </span>
-              </CardContent>
+                <Link
+                  href={ROUTES.PRODUCTION}
+                  className="text-caption font-medium text-text-3 transition-colors hover:text-accent"
+                >
+                  Open runs
+                </Link>
+              </div>
             </Card>
 
-            <Card className="gap-1">
-              <CardHeader>
-                <H6>Finished goods</H6>
-                <Muted>Units in stock</Muted>
-              </CardHeader>
-              <CardContent>
-                <span className="numeric text-h3 text-accent">
-                  {summary.finishedStock
-                    .reduce((total, row) => total + row.onHand, 0)
-                    .toLocaleString()}
+            <Card className="gap-3 border-0 bg-card-fill p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-caption font-medium text-text-2">Finished goods</span>
+                  <p className="text-[12px] text-text-3">Units ready in stock</p>
+                </div>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-success-tint text-success">
+                  <PackageCheck className="size-4" aria-hidden />
                 </span>
-              </CardContent>
+              </div>
+              <div className="flex items-baseline justify-between">
+                <span className="numeric text-[30px] font-bold leading-none tracking-tight text-success">
+                  {finishedTotal.toLocaleString()}
+                </span>
+                <Link
+                  href={ROUTES.PRODUCTS}
+                  className="text-caption font-medium text-text-3 transition-colors hover:text-accent"
+                >
+                  Products
+                </Link>
+              </div>
             </Card>
 
-            <Card className="gap-1">
-              <CardHeader>
-                <H6>Recent arrivals</H6>
-                <Muted>Bags logged in</Muted>
-              </CardHeader>
-              <CardContent>
-                <span className="numeric text-h3 text-text-1">
+            <Card className="gap-3 border-0 bg-card-fill p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-caption font-medium text-text-2">Recent arrivals</span>
+                  <p className="text-[12px] text-text-3">Latest logged bags</p>
+                </div>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-tint text-accent">
+                  <Boxes className="size-4" aria-hidden />
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between">
+                <span className="numeric text-[30px] font-bold leading-none tracking-tight text-text-1">
                   {summary.recentIntake.length}
                 </span>
-              </CardContent>
+                <Link
+                  href={ROUTES.INVENTORY}
+                  className="text-caption font-medium text-text-3 transition-colors hover:text-accent"
+                >
+                  All bags
+                </Link>
+              </div>
             </Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <div className="flex items-center justify-between">
-                <H3>Order these</H3>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Card className="gap-0 overflow-hidden p-0">
+              <div className="flex items-center justify-between border-b border-card-line bg-card-fill px-5 py-3.5">
+                <H3>Reorder watchlist</H3>
                 <Link
                   href={INVENTORY_TABS.COMPONENTS}
-                  className="text-caption text-accent underline-offset-4 hover:underline"
+                  className="text-caption font-medium text-accent underline-offset-4 hover:underline"
                 >
                   All components
                 </Link>
               </div>
               {summary.lowStock.items.length === 0 ? (
-                <Muted>Nothing is below its reorder level.</Muted>
+                <div className="px-5 py-8 text-center">
+                  <Muted>All components are above their reorder level.</Muted>
+                </div>
               ) : (
-                <div className="flex flex-col gap-1">
+                <div className="divide-y divide-card-line">
                   {summary.lowStock.items.map((item) => (
                     <div
                       key={item.componentId}
-                      className="flex flex-wrap items-center gap-2 text-body-sm"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3 text-body-sm"
                     >
                       <span className="font-mono text-caption text-text-2">{item.sku}</span>
-                      <span className="text-text-1">
+                      <span className="min-w-0 font-medium text-text-1">
                         {item.name}
                         {item.value ? ` ${item.value}` : ""}
                       </span>
-                      <span className="numeric ml-auto text-text-2">
+                      <span className="numeric ml-auto text-caption text-text-2">
                         {item.onHand.toLocaleString()} / {item.reorderLevel.toLocaleString()}
                       </span>
                       <Badge variant="warning">
@@ -162,104 +260,128 @@ export default function Dashboard() {
               )}
             </Card>
 
-            <Card>
-              <div className="flex items-center justify-between">
+            <Card className="gap-0 overflow-hidden p-0">
+              <div className="flex items-center justify-between border-b border-card-line bg-card-fill px-5 py-3.5">
                 <H3>Runs in progress</H3>
                 <Link
                   href={ROUTES.PRODUCTION}
-                  className="text-caption text-accent underline-offset-4 hover:underline"
+                  className="text-caption font-medium text-accent underline-offset-4 hover:underline"
                 >
                   All runs
                 </Link>
               </div>
               {summary.activeRuns.items.length === 0 ? (
-                <Muted>No runs in progress.</Muted>
+                <div className="px-5 py-8 text-center">
+                  <Muted>No production runs are currently open.</Muted>
+                </div>
               ) : (
-                <div className="flex flex-col gap-1">
+                <div className="divide-y divide-card-line">
                   {summary.activeRuns.items.map((run) => (
                     <Link
                       key={run.id}
                       href={`${ROUTES.PRODUCTION}/${run.id}`}
-                      className="flex flex-wrap items-center gap-2 rounded-md px-1 py-1 text-body-sm hover:bg-card-hover"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3 text-body-sm transition-colors hover:bg-card-hover/70"
                     >
-                      <span className="font-mono text-caption text-text-1">{run.code}</span>
-                      <span className="font-mono text-caption text-text-2">
+                      <span className="font-mono text-caption font-medium text-text-1">
+                        {run.code}
+                      </span>
+                      <span className="font-mono text-caption text-text-3">
                         {run.productSku}
                       </span>
                       <span className="numeric ml-auto text-text-2">
-                        {run.goodSoFar} / {run.plannedQty}
+                        <span className="font-medium text-text-1">{run.goodSoFar}</span> /{" "}
+                        {run.plannedQty}
                       </span>
                       {run.exhaustedSources > 0 ? (
                         <Badge variant="warning">needs swap</Badge>
-                      ) : null}
+                      ) : (
+                        <Badge variant="info">running</Badge>
+                      )}
                     </Link>
                   ))}
                 </div>
               )}
             </Card>
 
-            <Card>
-              <div className="flex items-center justify-between">
+            <Card className="gap-0 overflow-hidden p-0">
+              <div className="flex items-center justify-between border-b border-card-line bg-card-fill px-5 py-3.5">
                 <H3>Recently added to inventory</H3>
                 <Link
                   href={ROUTES.INVENTORY}
-                  className="text-caption text-accent underline-offset-4 hover:underline"
+                  className="text-caption font-medium text-accent underline-offset-4 hover:underline"
                 >
                   All bags
                 </Link>
               </div>
               {summary.recentIntake.length === 0 ? (
-                <Muted>Nothing logged in yet.</Muted>
+                <div className="px-5 py-8 text-center">
+                  <Muted>No component bags logged yet.</Muted>
+                </div>
               ) : (
-                <div className="flex flex-col gap-1">
+                <div className="divide-y divide-card-line">
                   {summary.recentIntake.map((bag) => (
                     <Link
                       key={bag.id}
                       href={`${ROUTES.TRACE}?code=${encodeURIComponent(bag.code)}`}
-                      className="flex flex-wrap items-center gap-2 rounded-md px-1 py-1 text-body-sm hover:bg-card-hover"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3 text-body-sm transition-colors hover:bg-card-hover/70"
                     >
-                      <span className="font-mono text-caption text-text-1">{bag.code}</span>
-                      <span className="text-text-2">
-                        {bag.componentSku} · {bag.manufacturerName}
-                      </span>
-                      <Muted className="ml-auto">{formatDate(bag.arrivalDate)}</Muted>
-                      <span className="numeric text-text-2">
-                        {bag.qtyReceived.toLocaleString()}
-                      </span>
+                      <BatchCodeTag code={bag.code} />
+                      <div className="min-w-0">
+                        <span className="block truncate font-mono text-caption text-text-1">
+                          {bag.componentSku}
+                        </span>
+                        <span className="block truncate text-caption text-text-3">
+                          {bag.manufacturerName}
+                        </span>
+                      </div>
+                      <div className="ml-auto text-right">
+                        <span className="numeric block font-medium text-text-1">
+                          {bag.qtyReceived.toLocaleString()}
+                        </span>
+                        <span className="block text-[11.5px] text-text-3">
+                          {formatDate(bag.arrivalDate)}
+                        </span>
+                      </div>
                     </Link>
                   ))}
                 </div>
               )}
             </Card>
 
-            <Card>
-              <div className="flex items-center justify-between">
+            <Card className="gap-0 overflow-hidden p-0">
+              <div className="flex items-center justify-between border-b border-card-line bg-card-fill px-5 py-3.5">
                 <H3>Finished goods</H3>
                 <Link
                   href={ROUTES.PRODUCTION}
-                  className="text-caption text-accent underline-offset-4 hover:underline"
+                  className="text-caption font-medium text-accent underline-offset-4 hover:underline"
                 >
                   Production
                 </Link>
               </div>
               {summary.finishedStock.length === 0 ? (
-                <Muted>
-                  <PackageSearch className="mr-1 inline size-4" />
-                  Nothing in finished stock yet.
-                </Muted>
+                <div className="px-5 py-8 text-center">
+                  <Muted className="inline-flex items-center gap-1.5">
+                    <PackageSearch className="size-4" aria-hidden />
+                    Nothing in finished stock yet.
+                  </Muted>
+                </div>
               ) : (
-                <div className="flex flex-col gap-1">
+                <div className="divide-y divide-card-line">
                   {summary.finishedStock.map((row) => (
                     <div
                       key={row.productId}
-                      className="flex flex-wrap items-center gap-2 text-body-sm"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3 text-body-sm"
                     >
                       <span className="font-mono text-caption text-text-2">{row.sku}</span>
-                      <span className="text-text-1">{row.name}</span>
-                      <span className="numeric ml-auto text-text-1">
-                        {row.onHand.toLocaleString()}
-                      </span>
-                      <Muted>across {row.subBatchCount} block(s)</Muted>
+                      <span className="font-medium text-text-1">{row.name}</span>
+                      <div className="ml-auto text-right">
+                        <span className="numeric block font-medium text-text-1">
+                          {row.onHand.toLocaleString()}
+                        </span>
+                        <span className="block text-[11.5px] text-text-3">
+                          {row.subBatchCount} block(s)
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>

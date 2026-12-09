@@ -5,7 +5,7 @@ import { Factory, Truck } from "lucide-react";
 
 import { useAuth } from "@/shared/auth/AuthProvider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
-import { H1, Muted } from "@/shared/ui/typography";
+import { PageHeader } from "@/shared/ui/page-header";
 import { ManufacturersPanel, SuppliersPanel } from "@/widgets/sources";
 
 const TABS = ["suppliers", "manufacturers"] as const;
@@ -37,13 +37,10 @@ export default function PartsSources() {
 
   return (
     <section className="flex flex-col gap-6">
-      <div>
-        <H1 className="text-h3 md:text-h2">Parts Sources</H1>
-        <Muted>
-          Who made a part, and who sold it to you — recorded on every bag so a
-          finished unit traces back to both.
-        </Muted>
-      </div>
+      <PageHeader
+        title="Parts Sources"
+        description="Who made a part, and who sold it to you — recorded on every bag so a finished unit traces back to both."
+      />
 
       <Tabs
         value={active}
