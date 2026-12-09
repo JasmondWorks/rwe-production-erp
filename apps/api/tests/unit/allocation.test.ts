@@ -410,3 +410,73 @@ describe('drawsFor with damage', () => {
     expect(exhaustedAfter(bom(['cap', 4]), sources(['cap', 'CB-1', 44]), draws)).toHaveLength(1);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Spilling across a roll-over bridge
+// ---------------------------------------------------------------------------
+
+const bridged = (
+  componentId: string,
+  bridgeId: string,
+  bridgeQty: number,
+  nextId: string,
+  nextQty: number,
+): ActiveSource => ({
+  componentId,
+  componentBatchId: bridgeId,
+  qtyRemaining: bridgeQty,
+  spillTo: { componentBatchId: nextId, qtyRemaining: nextQty },
+});
+
+describe('drawing through a roll-over bridge', () => {
+  const capOnly = bom(['cap', 6]);
+
+  it('counts the queued bag towards what the run can still build', () => {
+    expect(maxUnitsFor(capOnly, [bridged('cap', 'RO-1', 6, 'CB-2', 600)])).toBe(101);
+  });
+
+  it('is not short while the bridge and its queued bag together cover it', () => {
+    expect(shortfallsFor(capOnly, [bridged('cap', 'RO-1', 6, 'CB-2', 60)], 11)).toEqual([]);
+  });
+
+  it('is short when even both together cannot cover it', () => {
+    const short = shortfallsFor(capOnly, [bridged('cap', 'RO-1', 6, 'CB-2', 6)], 3);
+    expect(short[0]).toMatchObject({ required: 18, available: 12, missing: 6 });
+  });
+
+  /**
+   * The whole point of the spill: ONE sub-batch spans the bag change, so a
+   * shop that logs finished units in groups does not have to close out a
+   * block of a single unit just to get past the bridge.
+   */
+  it('drains the bridge first, then takes the rest from the queued bag', () => {
+    const draws = drawsFor(capOnly, [bridged('cap', 'RO-1', 6, 'CB-2', 600)], 10);
+    expect(draws).toEqual([
+      { componentId: 'cap', componentBatchId: 'RO-1', qty: 6, qtyForUnits: 6, qtyDamaged: 0 },
+      { componentId: 'cap', componentBatchId: 'CB-2', qty: 54, qtyForUnits: 54, qtyDamaged: 0 },
+    ]);
+  });
+
+  it('stays on the bridge alone when it covers the whole draw', () => {
+    const draws = drawsFor(capOnly, [bridged('cap', 'RO-1', 6, 'CB-2', 600)], 1);
+    expect(draws).toEqual([
+      { componentId: 'cap', componentBatchId: 'RO-1', qty: 6, qtyForUnits: 6, qtyDamaged: 0 },
+    ]);
+  });
+
+  it('attributes damage to the bridge first, since that is the bag emptying', () => {
+    const draws = drawsFor(capOnly, [bridged('cap', 'RO-1', 6, 'CB-2', 600)], 2, damaged(['cap', 4]));
+    expect(draws).toEqual([
+      { componentId: 'cap', componentBatchId: 'RO-1', qty: 6, qtyForUnits: 2, qtyDamaged: 4 },
+      { componentId: 'cap', componentBatchId: 'CB-2', qty: 10, qtyForUnits: 10, qtyDamaged: 0 },
+    ]);
+  });
+
+  it('empties the bridge, so it is superseded and the queued bag takes over', () => {
+    const source = bridged('cap', 'RO-1', 6, 'CB-2', 600);
+    const draws = drawsFor(capOnly, [source], 10);
+    expect(exhaustedAfter(capOnly, [source], draws).map((s) => s.componentBatchId)).toEqual([
+      'RO-1',
+    ]);
+  });
+});

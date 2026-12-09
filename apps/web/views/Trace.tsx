@@ -194,6 +194,29 @@ export default function Trace() {
                         {entry.qtyConsumed.toLocaleString()} used
                       </span>
                     </div>
+                    {entry.rollOverParts.length > 0 ? (
+                      <div className="flex flex-col gap-1 rounded-md border border-card-line bg-card-fill p-2.5">
+                        <Muted className="text-caption">
+                          A roll-over bag, carried across a bag change. Its pieces came
+                          from:
+                        </Muted>
+                        {entry.rollOverParts.map((part) => (
+                          <div
+                            key={part.componentBatchId}
+                            className="flex flex-wrap items-center gap-2 text-caption"
+                          >
+                            <BatchCodeTag code={part.batchCode} />
+                            <span className="numeric text-text-1">
+                              {part.qty.toLocaleString()}
+                            </span>
+                            <Muted>
+                              {part.manufacturer ?? "unknown maker"}
+                              {part.lotRef ? ` · lot ${part.lotRef}` : ""}
+                            </Muted>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
                     <Muted className="text-caption text-text-2">
                       {entry.manufacturer
                         ? `Manufacturer: ${entry.manufacturer.name}`

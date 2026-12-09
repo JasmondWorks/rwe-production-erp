@@ -79,6 +79,16 @@ const toActiveSource = (row: SourceRow): ActiveSource => ({
   componentId: row.componentId,
   componentBatchId: row.componentBatchId,
   qtyRemaining: row.qtyRemaining,
+  // A bridge can be drawn straight through into the bag behind it, so what
+  // the run can still build counts both.
+  ...(row.queuedNextBatchId
+    ? {
+        spillTo: {
+          componentBatchId: row.queuedNextBatchId,
+          qtyRemaining: row.queuedNextQtyRemaining ?? 0,
+        },
+      }
+    : {}),
 });
 
 const toBomLine = (row: { componentId: string; qtyPerUnit: number }): BomLine => ({
@@ -312,9 +322,15 @@ export const productionService = {
       }
 
       // Lock the bags in a fixed order so two runs competing for the same bags
-      // cannot deadlock.
+      // cannot deadlock. The bags queued behind a bridge are locked too: this
+      // close-out may draw straight through into them.
       const locked = await componentBatchesRepository.lockByIds(
-        sourceRows.map((row) => row.componentBatchId),
+        [
+          ...sourceRows.map((row) => row.componentBatchId),
+          ...sourceRows
+            .map((row) => row.queuedNextBatchId)
+            .filter((id): id is string => id !== null),
+        ],
         tx,
       );
       const lockedById = new Map(locked.map((row) => [row.id, row.qtyRemaining]));
@@ -325,6 +341,14 @@ export const productionService = {
         componentId: row.componentId,
         componentBatchId: row.componentBatchId,
         qtyRemaining: lockedById.get(row.componentBatchId) ?? 0,
+        ...(row.queuedNextBatchId
+          ? {
+              spillTo: {
+                componentBatchId: row.queuedNextBatchId,
+                qtyRemaining: lockedById.get(row.queuedNextBatchId) ?? 0,
+              },
+            }
+          : {}),
       }));
       const shortfalls = shortfallsFor(bom, active, units, damaged);
 

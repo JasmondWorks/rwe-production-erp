@@ -6,7 +6,6 @@ dist/
 *.tsbuildinfo
 next-env.d.ts
 
-.env
 .env*.local
 
 .DS_Store
@@ -15,4 +14,4 @@ coverage/
 playwright-report/
 test-results/
 .vercel
-.env*
+config.bat
