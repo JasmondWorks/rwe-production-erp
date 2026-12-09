@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Pencil, Plus, Search } from "lucide-react";
+import { ListTree, Pencil, Plus, Search, TriangleAlert } from "lucide-react";
 
 import {
   createProductSchema,
@@ -26,6 +27,7 @@ import { H1, Muted } from "@/shared/ui/typography";
 import { useMasterDataQuery } from "@/widgets/master-data";
 
 export default function Products() {
+  const router = useRouter();
   const { role } = useAuth();
   // Only ADMIN manages products and BOMs (FRD section 2).
   const canManage = role === "ADMIN";
@@ -62,12 +64,17 @@ export default function Products() {
         const { sku: _sku, ...patch } = values;
         await updateProduct({ id: editing.id, ...patch });
         toast.success("Product updated");
+        setIsOpen(false);
+        setEditing(null);
       } else {
-        await createProduct(values);
-        toast.success("Product added");
+        const product = await createProduct(values);
+        toast.success(`${product.sku} added — now give it a bill of materials`);
+        setIsOpen(false);
+        setEditing(null);
+        // A product without a BOM cannot be produced, so the BOM editor is the
+        // next step, not an optional detour the user has to go find.
+        router.push(`${ROUTES.PRODUCTS}/${product.id}`);
       }
-      setIsOpen(false);
-      setEditing(null);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not save";
       if (message.toLowerCase().includes("sku")) {
@@ -98,7 +105,10 @@ export default function Products() {
       numeric: true,
       cell: (row) =>
         row.bomItemCount === 0 ? (
-          <Badge variant="warning">No BOM</Badge>
+          <Badge variant="warning">
+            <TriangleAlert />
+            No BOM
+          </Badge>
         ) : (
           row.bomItemCount.toLocaleString()
         ),
@@ -115,17 +125,28 @@ export default function Products() {
             key: "actions",
             header: "",
             cell: (row: Product) => (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Edit product"
-                onClick={() => {
-                  setEditing(row);
-                  setIsOpen(true);
-                }}
-              >
-                <Pencil />
-              </Button>
+              <div className="flex items-center justify-end gap-1">
+                {/* The pencil edits NAME and DESCRIPTION only — it cannot
+                    touch the BOM, so the BOM gets its own labelled way in. */}
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`${ROUTES.PRODUCTS}/${row.id}`}>
+                    <ListTree />
+                    {row.bomItemCount > 0 ? "Edit BOM" : "Add BOM"}
+                  </Link>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Rename ${row.sku}`}
+                  title="Edit name and description"
+                  onClick={() => {
+                    setEditing(row);
+                    setIsOpen(true);
+                  }}
+                >
+                  <Pencil />
+                </Button>
+              </div>
             ),
           } satisfies TableColumn<Product>,
         ]
