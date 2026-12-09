@@ -351,6 +351,64 @@ channel is ambiguous by design: an option's value when picked, raw text when
 typed. `features/inventory/add-batch/model/usePartyField.ts` is the single place
 that resolves which, by looking the value up in the options it was given.
 
+## Deployment — two Vercel projects, one repo
+
+`apps/web` and `apps/api` deploy as **separate Vercel applications**, matching
+the rule that neither app imports the other. Postgres is Neon.
+
+| Project | Root directory | Needs |
+|---|---|---|
+| `rwe-erp-web` | `apps/web` | `API_INTERNAL_URL` = the API's URL |
+| `rwe-erp-api` | `apps/api` | `DATABASE_URL` (Neon **pooled**), `JWT_SECRET`, `WEB_ORIGIN`, `COOKIE_SECURE=true` |
+
+The browser still only talks to the web origin: `next.config.ts` rewrites
+`/api/v1/*` to `API_INTERNAL_URL`, so `erp_session` stays first-party and
+`SameSite=Lax` holds across the two deployments (D-04).
+
+One `.vercel` link lives at the repo root and points at ONE project, so switch
+before deploying rather than trusting whatever was linked last:
+
+```bash
+pnpm build                                   # the API ships prebuilt, see below
+vercel link --yes --project rwe-erp-api && vercel deploy --prod --yes
+vercel link --yes --project rwe-erp-web && vercel deploy --prod --yes
+```
+
+Deploy from the **repo root**, never from inside `apps/*`: each project's root
+directory is already set to its app, and the pnpm workspace plus lockfile have
+to be in the upload.
+
+### The API ships prebuilt, on purpose
+
+`.vercelignore` keeps `apps/api/src` out of the upload and sends `apps/api/dist`
+instead; `apps/api/api/index.js` is plain JavaScript that re-exports
+`createApp()` from `dist`. Vercel runs a TypeScript pass of its own with
+compiler options that are not this project's — it resolves `helmet`'s types to a
+namespace and rejects a default import that `pnpm build` accepts — so the real
+`tsc` runs here and only its output is deployed. **`pnpm build` before every API
+deploy**, or you ship the previous `dist`.
+
+Framework detection is off (`"framework": null`): the Express preset demands its
+entrypoint import `express` itself, which would duplicate `createApp()`.
+Dependencies are still installed on Vercel, so `argon2` gets linux binaries.
+
+### Migrations and seeding are manual
+
+Neither build runs them — a build that migrates would migrate on every preview.
+
+```bash
+cd apps/api
+DATABASE_URL=<neon-direct-url> pnpm exec prisma migrate deploy
+DATABASE_URL=<neon-pooled-url> SEED_ADMIN_EMAIL=... SEED_ADMIN_PASSWORD=... \
+  JWT_SECRET=... WEB_ORIGIN=... pnpm exec tsx prisma/seed.ts
+```
+
+Use the **direct** URL for migrations and the **pooled** one for the running
+app. `shared/db/prisma.ts` hands `pg` discrete fields rather than the URL,
+because `pg` ignores an explicit `ssl` option when a `connectionString` is
+present and the config it derives from the URL carries no SNI server name —
+Neon then never answers and the connection dies with a bare `ETIMEDOUT`.
+
 ## Not yet built
 
 No integration tests — the spec calls for Vitest + Supertest against a real

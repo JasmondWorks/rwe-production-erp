@@ -1,0 +1,20 @@
+# The API is deployed as the compiled JavaScript in apps/api/dist, built by this
+# repo's own `tsc` with this repo's own tsconfig. Vercel runs a TypeScript pass
+# of its own over any sources it finds, with compiler options that are not these
+# ones — it resolves helmet's types to a namespace and rejects the default import
+# that `pnpm build` accepts. Keeping the sources out of the upload removes the
+# second, differently-configured compiler from the deployment entirely.
+#
+# Dependencies are still installed on Vercel rather than uploaded, so native
+# modules (argon2) get linux binaries rather than this machine's.
+#
+# Note: prisma.config.ts and prisma/ stay — `prisma generate` reads them.
+apps/api/src
+apps/api/tests
+apps/api/tsconfig.json
+apps/api/tsconfig.build.json
+apps/api/vitest.config.ts
+
+# dist/ is gitignored, and .gitignore is what Vercel falls back to when this
+# file is absent — so the build output must be un-ignored explicitly here.
+!apps/api/dist
