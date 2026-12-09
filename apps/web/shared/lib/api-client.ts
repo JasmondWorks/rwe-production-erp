@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { ApiError } from "./api-error";
+import { shouldRedirectToLogin } from "./auth-redirect";
 import type { ApiErrorBody } from "@/shared/api/types";
 
 /**
@@ -96,7 +97,10 @@ export interface ApiClientOptions {
   params?: Record<string, string | number | boolean | undefined | null>;
   /** "A 401 is a valid answer here" — bootstrap reads, explicit handlers. */
   noRedirect?: boolean;
-  /** Public endpoints (login). Omits the session cookie. */
+  /**
+   * Public endpoints (login). Omits the session cookie, and therefore also
+   * suppresses the 401 redirect — see below.
+   */
   skipAuth?: boolean;
 }
 
@@ -253,9 +257,18 @@ export async function apiClient<T>(
     const errorBody = payload as ApiErrorBody | null;
     const code = errorBody?.error?.code ?? "INTERNAL_ERROR";
 
-    // An expired or revoked session aborts rendering unless the caller opted
-    // out, so a bootstrap read can treat 401 as an answer.
-    if (response.status === 401 && !noRedirect) {
+    /**
+     * An expired or revoked session aborts rendering unless the caller opted
+     * out, so a bootstrap read can treat 401 as an answer.
+     *
+     * `skipAuth` implies that opt-out. The request deliberately carried no
+     * cookie, so a 401 back from it means "those credentials are wrong", not
+     * "your session died" — bouncing to /login would be wrong everywhere and
+     * circular on the login page itself. Worse, redirect() works by throwing,
+     * so the throw replaced the ApiError and the form rendered the literal
+     * string NEXT_REDIRECT instead of "Email or password is incorrect".
+     */
+    if (shouldRedirectToLogin({ status: response.status, noRedirect, skipAuth })) {
       redirect("/login");
     }
 

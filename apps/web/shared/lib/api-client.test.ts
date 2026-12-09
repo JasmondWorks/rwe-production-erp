@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { shouldRedirectToLogin } from "./auth-redirect";
+
 /**
  * These guard the hardening applied after a security review found that
  * `"use server"` on api-client.ts exposed a generic authenticated proxy.
@@ -65,5 +67,31 @@ describe("header allowlist", () => {
       accept: "application/json",
       "x-request-id": "abc",
     });
+  });
+});
+
+/**
+ * Regression: the login form once rendered the literal string NEXT_REDIRECT
+ * as its error message. A wrong password returns 401, apiClient redirected to
+ * /login, redirect() works by throwing, and that throw replaced the ApiError
+ * carrying "Email or password is incorrect".
+ *
+ * Unlike the predicates above, this imports the real function.
+ */
+describe("401 redirect decision", () => {
+  it("redirects an authenticated request whose session died", () => {
+    expect(shouldRedirectToLogin({ status: 401 })).toBe(true);
+  });
+
+  it("does NOT redirect a request that carried no session", () => {
+    expect(shouldRedirectToLogin({ status: 401, skipAuth: true })).toBe(false);
+  });
+
+  it("does NOT redirect when the caller handles 401 itself", () => {
+    expect(shouldRedirectToLogin({ status: 401, noRedirect: true })).toBe(false);
+  });
+
+  it.each([400, 403, 404, 409, 500])("leaves %i alone", (status) => {
+    expect(shouldRedirectToLogin({ status })).toBe(false);
   });
 });
