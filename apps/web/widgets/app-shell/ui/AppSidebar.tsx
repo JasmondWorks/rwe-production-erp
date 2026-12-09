@@ -58,11 +58,11 @@ function NavLink({
       onClick={onNavigate}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "relative flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-body-sm transition-colors",
+        "relative flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-body-sm transition-colors",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         isActive
-          ? "border-sidebar-border bg-sidebar-active font-medium text-sidebar-fg"
-          : "border-transparent text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-fg",
+          ? "bg-sidebar-active font-medium text-sidebar-fg"
+          : "text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-fg",
       )}
     >
       {isActive ? (
@@ -134,7 +134,7 @@ function SidebarNavList({
       ) : null}
 
       {catalog.length > 0 ? (
-        <div className="flex flex-col gap-1 border-t border-sidebar-border pt-4">
+        <div className="flex flex-col gap-1 pt-2">
           <span className="px-3 pb-1 text-[11.5px] font-medium text-sidebar-muted">
             Catalog &amp; partners
           </span>
@@ -172,7 +172,7 @@ export function AppSidebar({
     <>
       {/* Desktop persistent rail */}
       <aside className="hidden border-r border-sidebar-border bg-sidebar-bg text-sidebar-fg md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:flex-col">
-        <div className="flex h-14 items-center border-b border-sidebar-border px-4">
+        <div className="flex h-14 items-center px-4">
           <SidebarBrand />
         </div>
         <SidebarNavList visible={visible} pathname={pathname} />

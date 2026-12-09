@@ -5,18 +5,18 @@ import { cn } from "@/shared/lib/utils";
 
 const alertVariants = cva(
   cn(
-    "relative grid w-full grid-cols-[0_1fr] items-start gap-y-1 rounded-xl border px-4 py-3.5 text-body-sm",
+    "relative grid w-full grid-cols-[0_1fr] items-start gap-y-1 rounded-xl border-l-[3px] px-4 py-3.5 text-body-sm",
     "has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3",
     "[&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
   ),
   {
     variants: {
       variant: {
-        default: "border-card-line bg-surface text-text-2",
-        destructive: "border-coral-border bg-coral-soft text-coral-text",
-        success: "border-success-border bg-success-tint text-success",
-        warning: "border-amber-border bg-amber-soft text-amber",
-        info: "border-info-border bg-info-tint text-info",
+        default: "border-l-card-line-strong bg-card-fill text-text-2",
+        destructive: "border-l-coral bg-coral-soft text-coral-text",
+        success: "border-l-success bg-success-tint text-success",
+        warning: "border-l-amber bg-amber-soft text-amber",
+        info: "border-l-info bg-info-tint text-info",
       },
     },
     defaultVariants: { variant: "default" },

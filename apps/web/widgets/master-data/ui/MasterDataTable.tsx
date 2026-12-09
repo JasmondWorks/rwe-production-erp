@@ -36,6 +36,12 @@ export interface MasterDataTableProps<T extends MasterDataRow, TForm extends Fie
   asPanel?: boolean;
   /** Singular, lower case: "manufacturer". Used in button and modal copy. */
   noun: string;
+  /**
+   * What `q` actually matches on, which differs by panel: parties search name,
+   * contact and email, a category only its name. Stating the wrong fields is
+   * worse than stating none.
+   */
+  searchHint?: string;
 
   rows: readonly T[];
   meta?: PageMeta;
@@ -73,6 +79,7 @@ export function MasterDataTable<T extends MasterDataRow, TForm extends FieldValu
   description,
   asPanel = false,
   noun,
+  searchHint,
   rows,
   meta,
   isLoading,
@@ -141,8 +148,12 @@ export function MasterDataTable<T extends MasterDataRow, TForm extends FieldValu
       </div>
 
       <InputGroup
-        label="Search"
-        placeholder="Name or contact"
+        // The panel is reused for manufacturers, suppliers and categories, so
+        // a bare "Search" leaves the user to infer which list it filters.
+        // "category" + "s" would read "categorys", so the singular is used
+        // rather than pluralising a word the caller supplies.
+        label={`Find a ${noun}`}
+        placeholder={searchHint ?? `Type a ${noun} name`}
         iconLeft={<Search className="size-4" />}
         value={search}
         onValueChange={onSearchChange}

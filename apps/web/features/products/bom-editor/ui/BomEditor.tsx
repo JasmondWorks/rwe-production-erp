@@ -12,6 +12,8 @@ import { InputGroup } from "@/shared/ui/input-group";
 import { Table, type TableColumn } from "@/shared/ui/Table";
 import { toast } from "@/shared/ui/toast";
 import { H3, Muted } from "@/shared/ui/typography";
+import { PICKER_LIMIT } from "@/shared/api/picker-limit";
+import { ErrorStateAlert } from "@/shared/ui/error-alert";
 
 interface BomLine {
   componentId: string;
@@ -27,7 +29,7 @@ interface BomLine {
  */
 export function BomEditor({ product }: { product: ProductDetail }) {
   const { putBom, isSaving } = usePutBom();
-  const components = componentHooks.useGetAll({ isActive: "true", limit: 500 });
+  const components = componentHooks.useGetAll({ isActive: "true", limit: PICKER_LIMIT });
 
   // Seeded from the product; the saved BOM is the source of truth, this is a
   // draft until saved.
@@ -152,6 +154,16 @@ export function BomEditor({ product }: { product: ProductDetail }) {
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
+      ) : null}
+
+      {/* Without this a failed component list is just an empty "add a line"
+          picker, with nothing saying the request failed. */}
+      {components.isError ? (
+        <ErrorStateAlert
+          title="Could not load the component list"
+          message={components.error}
+          onRetry={() => void components.refetch()}
+        />
       ) : null}
 
       <Table

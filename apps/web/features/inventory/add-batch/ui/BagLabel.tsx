@@ -2,12 +2,11 @@
 
 import { Printer } from "lucide-react";
 
-import { BatchCodeTag, type ComponentBatch } from "@/entities/component-batch";
-import { formatDate } from "@/shared/lib/utils";
+import { BagLabelCard, type ComponentBatch } from "@/entities/component-batch";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import Modal from "@/shared/ui/modal";
-import { H3, Muted } from "@/shared/ui/typography";
+import { Muted } from "@/shared/ui/typography";
 
 /**
  * The label to print and tape to the bag.
@@ -58,40 +57,7 @@ export function BagLabel({
           </Button>
         </div>
 
-        <div className="print-label flex flex-col gap-1 rounded-md border border-card-line-strong bg-card-raised p-4">
-          <BatchCodeTag code={bag.code} className="print-code self-start text-h3" />
-          <span className="font-mono text-caption text-text-2">{bag.component.sku}</span>
-          <H3 className="text-body">
-            {bag.component.name}
-            {bag.component.value ? ` ${bag.component.value}` : ""}
-          </H3>
-          <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-caption text-text-2">
-            <dt>Qty</dt>
-            <dd className="numeric text-text-1">
-              {bag.qtyReceived.toLocaleString()} {bag.component.unit}
-            </dd>
-            {bag.manufacturer ? (
-              <>
-                <dt>Made by</dt>
-                <dd className="text-text-1">{bag.manufacturer.name}</dd>
-              </>
-            ) : null}
-            {bag.supplier ? (
-              <>
-                <dt>Bought from</dt>
-                <dd>{bag.supplier.name}</dd>
-              </>
-            ) : null}
-            {bag.lotRef ? (
-              <>
-                <dt>Lot</dt>
-                <dd className="font-mono text-text-1">{bag.lotRef}</dd>
-              </>
-            ) : null}
-            <dt>Arrived</dt>
-            <dd>{formatDate(bag.arrivalDate)}</dd>
-          </dl>
-        </div>
+        <BagLabelCard bag={bag} />
       </div>
     </Modal>
   );

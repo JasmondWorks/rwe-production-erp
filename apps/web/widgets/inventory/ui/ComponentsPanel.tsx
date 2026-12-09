@@ -185,12 +185,40 @@ export function ComponentsPanel() {
   ];
 
   return (
-    <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <Muted className="max-w-prose">
-          A component is a specific type and value within a category. On-hand is
-          the sum of every bag on the shelf.
-        </Muted>
+    <section className="flex flex-col gap-5">
+      <Muted className="max-w-prose">
+        A component is a specific type and value within a category. On-hand is
+        the sum of every bag on the shelf.
+      </Muted>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <InputGroup
+            label="Search components"
+            placeholder="Type a SKU, name, value or MPN"
+            iconLeft={<Search className="size-4" />}
+            value={listQuery.search}
+            onValueChange={listQuery.setSearch}
+            className="w-full sm:w-64"
+          />
+          <InputGroup
+            label="Category"
+            placeholder="All categories"
+            type="select"
+            options={categoryOptions}
+            value={categoryId}
+            onValueChange={setCategoryId}
+            className="w-full sm:w-44"
+          />
+          <InputGroup
+            label="Only low stock"
+            type="checkbox"
+            value={lowOnly}
+            onCheckedChange={(next) => setLowOnly(next === true)}
+            className="h-10 justify-center"
+          />
+        </div>
+
         {canManage ? (
           <Button
             size="sm"
@@ -203,31 +231,6 @@ export function ComponentsPanel() {
             Add component
           </Button>
         ) : null}
-      </div>
-
-      <div className="flex flex-wrap items-end gap-4">
-        <InputGroup
-          label="Search"
-          placeholder="SKU, name, value or MPN"
-          iconLeft={<Search className="size-4" />}
-          value={listQuery.search}
-          onValueChange={listQuery.setSearch}
-          className="max-w-xs"
-        />
-        <InputGroup
-          label="Category"
-          type="select"
-          options={categoryOptions}
-          value={categoryId}
-          onValueChange={setCategoryId}
-          className="max-w-[14rem]"
-        />
-        <InputGroup
-          label="Only low stock"
-          type="checkbox"
-          value={lowOnly}
-          onCheckedChange={(next) => setLowOnly(next === true)}
-        />
       </div>
 
       <Table
@@ -306,20 +309,20 @@ export function ComponentsPanel() {
           <InputGroup
             label="Name"
             required
-            placeholder="Ceramic capacitor"
+            placeholder="e.g. Ceramic capacitor"
             error={form.formState.errors.name?.message}
             {...form.register("name")}
           />
           <InputGroup
             label="Value"
-            placeholder="100nF"
+            placeholder="e.g. 100nF"
             helpText="The rating that distinguishes it within its category."
             error={form.formState.errors.value?.message}
             {...form.register("value")}
           />
           <InputGroup
             label="Package"
-            placeholder="0402"
+            placeholder="e.g. 0402"
             error={form.formState.errors.packageType?.message}
             {...form.register("packageType")}
           />

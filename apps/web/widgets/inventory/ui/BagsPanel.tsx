@@ -4,9 +4,10 @@ import Link from "next/link";
 
 import { useState } from "react";
 import { useQueryState } from "nuqs";
-import { Plus, ScanLine } from "lucide-react";
+import { Plus, Printer, ScanLine } from "lucide-react";
 
 import {
+  BagLabelCard,
   BatchCodeTag,
   useAdjustComponentBatch,
   useComponentBatches,
@@ -58,6 +59,11 @@ export function BagsPanel() {
   });
 
   const [adjusting, setAdjusting] = useState<ComponentBatch | null>(null);
+  // Reprinting is not an admin action: a label falls off a bag and whoever is
+  // at the shelf needs another, so it is available to anyone who can see the
+  // row. The list row already carries every field the label shows, so opening
+  // it costs no extra request.
+  const [printing, setPrinting] = useState<ComponentBatch | null>(null);
 
   const columns: readonly TableColumn<ComponentBatch>[] = [
     {
@@ -122,30 +128,74 @@ export function BagsPanel() {
       // The badge speaks for itself in a table column; a card row needs a name.
       mobileLabel: "Status",
       cell: (row) =>
-        row.isExhausted ? <Badge variant="secondary">Empty</Badge> : <Badge>In stock</Badge>,
+        row.isExhausted ? (
+          <Badge variant="secondary">Empty</Badge>
+        ) : row.kind === "ROLL_OVER" ? (
+          // A bridging bag holds exactly one unit's worth and belongs to the
+          // run that built it, so it must not read as ordinary stock.
+          <Badge variant="outline">Roll-over</Badge>
+        ) : (
+          <Badge>In stock</Badge>
+        ),
     },
-    ...(canAdjust
-      ? [
-          {
-            key: "actions",
-            header: "",
-            cell: (row: ComponentBatch) => (
-              <Button variant="ghost" size="sm" onClick={() => setAdjusting(row)}>
-                Adjust
-              </Button>
-            ),
-          } satisfies TableColumn<ComponentBatch>,
-        ]
-      : []),
+    {
+      key: "actions",
+      header: "",
+      mobileLabel: "Actions",
+      cell: (row) => (
+        <div className="flex items-center justify-end gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`Print the label for ${row.code}`}
+            onClick={() => setPrinting(row)}
+          >
+            <Printer />
+            Print
+          </Button>
+          {canAdjust ? (
+            <Button variant="ghost" size="sm" onClick={() => setAdjusting(row)}>
+              Adjust
+            </Button>
+          ) : null}
+        </div>
+      ),
+    },
   ];
 
   return (
-    <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <Muted className="max-w-prose">
-          Every physical bag on the shelf. Search by the code printed on a
-          label, or by component SKU.
-        </Muted>
+    <section className="flex flex-col gap-5">
+      <Muted className="max-w-prose">
+        Every physical bag on the shelf. Search by the code printed on a
+        label, or by component SKU.
+      </Muted>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <InputGroup
+            label="Search bags"
+            placeholder="Scan or type a bag code, lot ref or SKU"
+            iconLeft={<ScanLine className="size-4" />}
+            value={search}
+            onValueChange={(next) => {
+              void setSearch(next === "" ? null : next);
+              void setPageParam(null);
+            }}
+            className="w-full sm:w-72"
+            inputClassName="font-mono"
+          />
+          <InputGroup
+            label="Hide empty bags"
+            type="checkbox"
+            value={hideEmpty}
+            onCheckedChange={(next) => {
+              setHideEmpty(next === true);
+              void setPageParam(null);
+            }}
+            className="h-10 justify-center"
+          />
+        </div>
+
         {canAdjust ? (
           <Button asChild size="sm">
             <Link href={ROUTES.INVENTORY_NEW}>
@@ -154,30 +204,6 @@ export function BagsPanel() {
             </Link>
           </Button>
         ) : null}
-      </div>
-
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <InputGroup
-          label="Search"
-          placeholder="CB-2026-0001, a lot ref, or a SKU"
-          iconLeft={<ScanLine className="size-4" />}
-          value={search}
-          onValueChange={(next) => {
-            void setSearch(next === "" ? null : next);
-            void setPageParam(null);
-          }}
-          className="w-full sm:w-80"
-          inputClassName="font-mono"
-        />
-        <InputGroup
-          label="Hide empty bags"
-          type="checkbox"
-          value={hideEmpty}
-          onCheckedChange={(next) => {
-            setHideEmpty(next === true);
-            void setPageParam(null);
-          }}
-        />
       </div>
 
       <Table
@@ -205,7 +231,48 @@ export function BagsPanel() {
       {adjusting ? (
         <AdjustBagModal batch={adjusting} onClose={() => setAdjusting(null)} />
       ) : null}
+
+      {printing ? (
+        <PrintLabelModal bag={printing} onClose={() => setPrinting(null)} />
+      ) : null}
     </section>
+  );
+}
+
+/**
+ * Reprinting the label for a bag already on the shelf.
+ *
+ * Deliberately NOT the same modal as the one after intake: that one is a
+ * confirmation that ends in "add another bag", which is wrong for a reprint.
+ * The label itself is shared — `BagLabelCard` — so the two cannot drift.
+ */
+function PrintLabelModal({
+  bag,
+  onClose,
+}: {
+  bag: ComponentBatch;
+  onClose: () => void;
+}) {
+  return (
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={`Label for ${bag.code}`}
+      subtitle="Print this and attach it to the bag"
+      className="sm:max-w-[520px]"
+      cancelText="Close"
+      onCancel={onClose}
+      confirmText="Print label"
+      onConfirm={() => window.print()}
+    >
+      <div className="flex flex-col gap-4">
+        <BagLabelCard bag={bag} />
+        <P className="text-caption text-text-3 print:hidden">
+          Reprinting does not change the code. {bag.code} identifies this bag
+          for the rest of its life, and production and recall both read it.
+        </P>
+      </div>
+    </Modal>
   );
 }
 

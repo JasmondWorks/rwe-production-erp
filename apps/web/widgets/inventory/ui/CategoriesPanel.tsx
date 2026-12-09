@@ -112,7 +112,7 @@ export function CategoriesPanel() {
         <>
           <InputGroup
             label="Name"
-            placeholder="Capacitors"
+            placeholder="e.g. Capacitors"
             error={form.formState.errors.name?.message}
             {...form.register("name")}
           />

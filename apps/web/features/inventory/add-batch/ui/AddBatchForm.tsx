@@ -13,8 +13,10 @@ import { supplierHooks } from "@/entities/supplier";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
+import { ErrorStateAlert } from "@/shared/ui/error-alert";
 import { InputGroup } from "@/shared/ui/input-group";
 import { H3, Muted } from "@/shared/ui/typography";
+import { PICKER_LIMIT } from "@/shared/api/picker-limit";
 
 import { usePartyField } from "../model/usePartyField";
 import { BagLabel } from "./BagLabel";
@@ -32,9 +34,9 @@ const today = () => new Date().toLocaleDateString("en-CA");
 export function AddBatchForm() {
   const { addBatch, isAdding } = useAddComponentBatch();
 
-  const components = componentHooks.useGetAll({ limit: 300, sort: "sku" });
-  const manufacturers = manufacturerHooks.useGetAll({ isActive: "true", limit: 300 });
-  const suppliers = supplierHooks.useGetAll({ isActive: "true", limit: 300 });
+  const components = componentHooks.useGetAll({ limit: PICKER_LIMIT, sort: "sku" });
+  const manufacturers = manufacturerHooks.useGetAll({ isActive: "true", limit: PICKER_LIMIT });
+  const suppliers = supplierHooks.useGetAll({ isActive: "true", limit: PICKER_LIMIT });
 
   const manufacturerOptions = manufacturers.items.map((row) => ({
     value: row.id,
@@ -109,12 +111,33 @@ export function AddBatchForm() {
         </Alert>
       ) : null}
 
+      {/*
+        A failed list used to render as an empty dropdown that then offered to
+        "add" whatever was typed — which is how a 400 from an over-sized `limit`
+        stayed invisible. Say so instead.
+      */}
+      {components.isError || manufacturers.isError || suppliers.isError ? (
+        <ErrorStateAlert
+          title="Could not load the pick lists"
+          message={components.error ?? manufacturers.error ?? suppliers.error}
+          onRetry={() => {
+            void components.refetch();
+            void manufacturers.refetch();
+            void suppliers.refetch();
+          }}
+        />
+      ) : null}
+
       <Card>
         <H3>What is in the bag</H3>
         <div className="grid gap-4 sm:grid-cols-2">
           <InputGroup
             label="Component"
             type="combobox"
+            // Searchable, but NOT select-or-create: a component carries a SKU,
+            // category, package and reorder level that intake cannot invent.
+            // Manufacturer and supplier below are the fields that may be typed.
+            allowCreate={false}
             required
             placeholder={components.isLoading ? "Loading…" : "Search by SKU or name"}
             options={components.items.map((row) => ({
@@ -188,7 +211,7 @@ export function AddBatchForm() {
 
           <InputGroup
             label="Lot / date code"
-            placeholder="DC2448"
+            placeholder="e.g. DC2448"
             value={lotRef}
             onValueChange={setLotRef}
             helpText="The manufacturer's own code, printed on the bag."

@@ -1,19 +1,37 @@
+import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 
 import { cn } from "@/shared/lib/utils";
 
-/** House style: no shadows. Depth comes from --surface against --base plus --card-line. */
-export function Card({ className, ...props }: ComponentProps<"div">) {
+const cardVariants = cva("flex flex-col gap-4 rounded-xl p-5", {
+  variants: {
+    variant: {
+      default: "bg-card-fill",
+      outline: "border border-card-line bg-card-fill",
+      surface: "border border-card-line bg-surface",
+      primary: "border border-accent-border bg-accent-tint",
+      ghost: "bg-transparent",
+    },
+  },
+  defaultVariants: { variant: "default" },
+});
+
+export interface CardProps
+  extends ComponentProps<"div">,
+    VariantProps<typeof cardVariants> {}
+
+/** Standardized card primitive — prefer variants over ad-hoc border/fill overrides. */
+export function Card({ className, variant, ...props }: CardProps) {
   return (
     <div
-      className={cn(
-        "flex flex-col gap-4 rounded-xl border border-card-line bg-surface p-5",
-        className,
-      )}
+      data-slot="card"
+      className={cn(cardVariants({ variant }), className)}
       {...props}
     />
   );
 }
+
+export { cardVariants };
 
 export function CardHeader({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("flex flex-col gap-1", className)} {...props} />;

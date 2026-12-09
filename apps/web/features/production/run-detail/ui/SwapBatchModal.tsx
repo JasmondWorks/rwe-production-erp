@@ -10,13 +10,19 @@ import Modal from "@/shared/ui/modal";
 import { toast } from "@/shared/ui/toast";
 import { Muted } from "@/shared/ui/typography";
 import { formatDate } from "@/shared/lib/utils";
+import { PICKER_LIMIT } from "@/shared/api/picker-limit";
+import { ErrorStateAlert } from "@/shared/ui/error-alert";
 
 /**
- * Swapping a fresh bag in for one that ran dry.
+ * Swapping a fresh bag in for one that is spent.
  *
- * Only offered for components whose bag is empty: swapping a bag that still has
- * stock would silently orphan the remainder, and the run's provenance is only
- * unambiguous because one bag feeds one component at a time.
+ * Spent is not the same as empty: a bag holding 2 of a part the BOM takes 6 of
+ * can build nothing, so it is offered here too, and its remainder stays on the
+ * shelf for a product that draws fewer per unit.
+ *
+ * Only spent bags are offered. Swapping one that can still build would orphan
+ * the remainder mid-run, and the run's provenance is unambiguous precisely
+ * because one bag feeds one component at a time.
  */
 export function SwapBatchModal({
   run,
@@ -47,7 +53,7 @@ function SwapBatchForm({
     hasStock: "true",
     sort: "arrivalDate",
     dir: "asc",
-    limit: 500,
+    limit: PICKER_LIMIT,
   });
 
   const needSwap = run.exhaustedSources;
@@ -75,8 +81,8 @@ function SwapBatchForm({
     <Modal
       isOpen
       onClose={onClose}
-      title="Swap an empty batch"
-      subtitle="Pick a replacement bag for each component that ran out."
+      title="Swap a spent batch"
+      subtitle="Pick a replacement bag for each component that can no longer build a unit."
       className="sm:max-w-[640px]"
       cancelText="Cancel"
       confirmText={isSwapping ? "Swapping…" : "Swap batches"}
@@ -84,6 +90,15 @@ function SwapBatchForm({
       onConfirm={() => void onConfirm()}
     >
       <div className="flex flex-col gap-4">
+        {/* An empty replacement picker is indistinguishable from "no stock
+            anywhere" unless the failure is stated. */}
+        {bags.isError ? (
+          <ErrorStateAlert
+            title="Could not load replacement batches"
+            message={bags.error}
+            onRetry={() => void bags.refetch()}
+          />
+        ) : null}
         {error ? (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
@@ -91,7 +106,7 @@ function SwapBatchForm({
         ) : null}
 
         {needSwap.length === 0 ? (
-          <Muted>No batches have run out — nothing to swap.</Muted>
+          <Muted>Every bag can still build — nothing to swap.</Muted>
         ) : (
           needSwap.map((source) => {
             const options = bags.batches.filter(
@@ -108,7 +123,11 @@ function SwapBatchForm({
                   <span className="font-mono text-caption text-text-2">{source.sku}</span>
                   <span className="text-text-1">{source.name}</span>
                   <BatchCodeTag code={source.batchCode} />
-                  <span className="text-caption text-coral-text">empty</span>
+                  <span className="text-caption text-coral-text">
+                    {source.qtyRemaining === 0
+                      ? "empty"
+                      : `${source.qtyRemaining.toLocaleString()} left — under the ${source.qtyPerUnit} needed per unit`}
+                  </span>
                 </div>
 
                 <InputGroup

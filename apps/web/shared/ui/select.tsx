@@ -39,14 +39,20 @@ export function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        'flex w-full items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 py-2',
+        // `min-w-0` on both the trigger and its value is what makes the
+        // truncation below actually work: a flex item defaults to
+        // `min-width:auto`, which refuses to shrink below its content, so a
+        // long option label overflows the control and runs under whatever sits
+        // beside it instead of being clipped to an ellipsis.
+        'flex w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 py-2',
         'text-sm text-foreground whitespace-nowrap transition-colors outline-none hover:border-card-line-strong',
         'data-[size=default]:h-10 data-[size=sm]:h-9',
         'data-[placeholder]:text-muted-foreground',
         'focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         'disabled:cursor-not-allowed disabled:opacity-50',
         'aria-invalid:border-destructive aria-invalid:outline-destructive',
-        '*:data-[slot=select-value]:truncate *:data-[slot=select-value]:text-left',
+        '*:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate',
+        '*:data-[slot=select-value]:text-left',
         className,
       )}
       {...props}

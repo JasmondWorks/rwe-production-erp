@@ -18,8 +18,7 @@ export function BrandMark({ className }: { className?: string }) {
         width="26"
         height="26"
         rx="7"
-        className="fill-accent-tint stroke-accent-border"
-        strokeWidth="1.25"
+        className="fill-accent-tint"
       />
       <path
         d="M8.5 19.5V14.5L13.5 9.5H19.5"

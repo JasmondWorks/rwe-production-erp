@@ -1,13 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRightLeft, CheckCircle2, PackageCheck, TriangleAlert } from "lucide-react";
+import {
+  ArrowRightLeft,
+  CheckCircle2,
+  PackageCheck,
+  PackageOpen,
+  TriangleAlert,
+} from "lucide-react";
 
 import { BatchCodeTag } from "@/entities/component-batch";
 import {
   RunStatusBadge,
   useEndProductionRun,
   useProductionRun,
+  type SourceView,
+  type SubBatch,
 } from "@/entities/production";
 import { formatDateTime } from "@/shared/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
@@ -20,6 +28,7 @@ import { toast } from "@/shared/ui/toast";
 import { H1, H3, Muted, P } from "@/shared/ui/typography";
 
 import { CloseSubBatchModal } from "./CloseSubBatchModal";
+import { RollOverModal } from "./RollOverModal";
 import { SwapBatchModal } from "./SwapBatchModal";
 
 /**
@@ -29,12 +38,21 @@ import { SwapBatchModal } from "./SwapBatchModal";
  * right now, how many more units they can make, and which bag has run dry and
  * is blocking progress.
  */
+/**
+ * Parts written off at this close-out. Damage is held per component rather than
+ * as a sub-batch total, because which part was lost is the thing worth knowing.
+ */
+function damagedTotalFor(subBatch: SubBatch): number {
+  return subBatch.consumption.reduce((sum, entry) => sum + entry.qtyDamaged, 0);
+}
+
 export function RunDetail({ runId, canAct }: { runId: string; canAct: boolean }) {
   const { run, isLoading, isError, error, refetch } = useProductionRun(runId);
   const { endRun, isEnding } = useEndProductionRun();
 
   const [isClosing, setIsClosing] = useState(false);
   const [isSwapping, setIsSwapping] = useState(false);
+  const [rollingOver, setRollingOver] = useState<SourceView | null>(null);
   const [isEndConfirmOpen, setIsEndConfirmOpen] = useState(false);
 
   if (isLoading) {
@@ -57,6 +75,12 @@ export function RunDetail({ runId, canAct }: { runId: string; canAct: boolean })
 
   const isActive = run.status === "IN_PROGRESS";
   const needsSwap = run.exhaustedSources.length > 0;
+  /**
+   * Spent bags still holding something. Those pieces cannot build a unit on
+   * their own, so swapping past them strands them permanently — a roll-over is
+   * offered instead, and it is proposed rather than left to be noticed.
+   */
+  const strandable = run.exhaustedSources.filter((source) => source.qtyRemaining > 0);
   const canProduce = isActive && !needsSwap && (run.maxUnitsNow ?? 0) > 0;
 
   return (
@@ -77,7 +101,7 @@ export function RunDetail({ runId, canAct }: { runId: string; canAct: boolean })
             {needsSwap ? (
               <Button size="sm" onClick={() => setIsSwapping(true)}>
                 <ArrowRightLeft />
-                Swap empty batch
+                Swap spent batch
               </Button>
             ) : null}
             <Button
@@ -99,7 +123,7 @@ export function RunDetail({ runId, canAct }: { runId: string; canAct: boolean })
         <Alert variant="warning">
           <TriangleAlert />
           <AlertTitle>
-            {run.exhaustedSources.length} batch(es) have run out — the run is paused
+            {run.exhaustedSources.length} batch(es) can no longer build a unit — the run is paused
           </AlertTitle>
           <AlertDescription>
             <P>
@@ -107,6 +131,40 @@ export function RunDetail({ runId, canAct }: { runId: string; canAct: boolean })
               first is what keeps each sub-batch tied to exactly the bags that fed
               it.
             </P>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {isActive && strandable.length > 0 ? (
+        <Alert>
+          <PackageOpen />
+          <AlertTitle>
+            {strandable.length === 1
+              ? `${strandable[0]!.qtyRemaining} piece(s) left in ${strandable[0]!.batchCode} would be stranded`
+              : `${strandable.length} bags have pieces left that would be stranded`}
+          </AlertTitle>
+          <AlertDescription>
+            <P>
+              Too few to build a unit alone. Carry them into the next bag and they go
+              into one more unit instead of sitting on the shelf.
+            </P>
+            <div className="mt-2 flex flex-col gap-2">
+              {strandable.map((source) => (
+                <div key={source.componentId} className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-caption text-text-2">{source.sku}</span>
+                  <BatchCodeTag code={source.batchCode} />
+                  <Muted>
+                    {source.qtyRemaining} of the {source.qtyPerUnit} a unit needs
+                  </Muted>
+                  {canAct ? (
+                    <Button size="sm" variant="outline" onClick={() => setRollingOver(source)}>
+                      <PackageOpen />
+                      Roll over
+                    </Button>
+                  ) : null}
+                </div>
+              ))}
+            </div>
           </AlertDescription>
         </Alert>
       ) : null}
@@ -203,6 +261,11 @@ export function RunDetail({ runId, canAct }: { runId: string; canAct: boolean })
                     {subBatch.scrapQty.toLocaleString()} scrapped
                   </span>
                 ) : null}
+                {damagedTotalFor(subBatch) > 0 ? (
+                  <span className="numeric text-caption text-warning">
+                    {damagedTotalFor(subBatch).toLocaleString()} part(s) damaged
+                  </span>
+                ) : null}
                 <Muted className="ml-auto">
                   {subBatch.closedBy.name} · {formatDateTime(subBatch.closedAt)}
                 </Muted>
@@ -210,16 +273,45 @@ export function RunDetail({ runId, canAct }: { runId: string; canAct: boolean })
 
               <div className="flex flex-col gap-1 border-t border-card-line pt-2">
                 {subBatch.consumption.map((entry) => (
-                  <div
-                    key={entry.componentId}
-                    className="flex flex-wrap items-center gap-2 text-caption"
-                  >
-                    <BatchCodeTag code={entry.batchCode} />
-                    <span className="font-mono text-text-2">{entry.sku}</span>
-                    <span className="numeric text-text-1">
-                      {entry.qtyConsumed.toLocaleString()}
-                    </span>
-                    <Muted>{entry.manufacturer}</Muted>
+                  <div key={entry.componentId} className="flex flex-col gap-0.5">
+                    <div className="flex flex-wrap items-center gap-2 text-caption">
+                      <BatchCodeTag code={entry.batchCode} />
+                      <span className="font-mono text-text-2">{entry.sku}</span>
+                      <span className="numeric text-text-1">
+                        {entry.qtyConsumed.toLocaleString()}
+                      </span>
+                      {entry.qtyDamaged > 0 ? (
+                        <span className="numeric text-amber">
+                          +{entry.qtyDamaged.toLocaleString()} damaged
+                        </span>
+                      ) : null}
+                      <Muted>{entry.manufacturer}</Muted>
+                    </div>
+
+                    {/*
+                      A roll-over bag has no maker of its own. Without naming
+                      the bags it was built from, this line would read as a
+                      part from nowhere — exactly where provenance matters.
+                    */}
+                    {entry.rollOverParts.length > 0 ? (
+                      <div className="ml-2 flex flex-col gap-0.5 border-l border-card-line pl-3">
+                        {entry.rollOverParts.map((part) => (
+                          <div
+                            key={part.componentBatchId}
+                            className="flex flex-wrap items-center gap-2 text-caption"
+                          >
+                            <BatchCodeTag code={part.batchCode} />
+                            <span className="numeric text-text-1">
+                              {part.qty.toLocaleString()}
+                            </span>
+                            <Muted>
+                              {part.manufacturer ?? "unknown maker"}
+                              {part.lotRef ? ` · lot ${part.lotRef}` : ""}
+                            </Muted>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -237,6 +329,15 @@ export function RunDetail({ runId, canAct }: { runId: string; canAct: boolean })
             isOpen={isClosing}
             onClose={() => setIsClosing(false)}
           />
+          {rollingOver ? (
+            <RollOverModal
+              run={run}
+              source={rollingOver}
+              isOpen
+              onClose={() => setRollingOver(null)}
+            />
+          ) : null}
+
           <SwapBatchModal
             run={run}
             isOpen={isSwapping}

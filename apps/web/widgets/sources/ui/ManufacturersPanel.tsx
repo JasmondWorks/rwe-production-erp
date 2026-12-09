@@ -106,6 +106,7 @@ export function ManufacturersPanel() {
       title="Manufacturers"
       description="Who made the part. Distinct from the supplier you bought it from — both are recorded on every batch."
       noun="manufacturer"
+      searchHint="Type a manufacturer name or contact"
       rows={list.items}
       meta={list.meta}
       isLoading={list.isLoading}
