@@ -106,7 +106,7 @@ function Section({
   return (
     <section className="flex flex-col gap-3">
       <div>
-        <H4>{title}</H4>
+        <H2 className="text-card-title">{title}</H2>
         {note ? <Muted>{note}</Muted> : null}
       </div>
       <div className="flex flex-col gap-4 rounded-lg border border-card-line bg-card-fill p-4">
@@ -136,7 +136,7 @@ export default function DesignSystem() {
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-8 p-6">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <H1 className="text-card-title">Design system</H1>
+          <H1 className="text-h3 md:text-h2">Design system</H1>
           <Lead>
             Every component, rendered. Brand changes are edited in the primitive
             files; patterns are composed on top, never forked.
@@ -472,7 +472,7 @@ export default function DesignSystem() {
         <div className="grid gap-4 sm:grid-cols-2">
           <Card>
             <CardHeader>
-              <H6>Low stock</H6>
+              <H3 className="text-body">Low stock</H3>
               <Muted>Components at or below reorder level</Muted>
             </CardHeader>
             <CardContent>
@@ -481,7 +481,7 @@ export default function DesignSystem() {
           </Card>
           <Card>
             <CardHeader>
-              <H6>Loading states</H6>
+              <H3 className="text-body">Loading states</H3>
             </CardHeader>
             <CardContent className="gap-3">
               <div className="flex items-center gap-3">

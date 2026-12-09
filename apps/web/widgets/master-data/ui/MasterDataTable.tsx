@@ -128,7 +128,7 @@ export function MasterDataTable<T extends MasterDataRow, TForm extends FieldValu
           <Muted className="max-w-prose">{description}</Muted>
         ) : (
           <div>
-            <H1 className="text-card-title">{title}</H1>
+            <H1 className="text-h3 md:text-h2">{title}</H1>
             <Muted>{description}</Muted>
           </div>
         )}

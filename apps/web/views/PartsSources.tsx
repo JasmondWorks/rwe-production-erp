@@ -38,7 +38,7 @@ export default function PartsSources() {
   return (
     <section className="flex flex-col gap-6">
       <div>
-        <H1 className="text-card-title">Parts Sources</H1>
+        <H1 className="text-h3 md:text-h2">Parts Sources</H1>
         <Muted>
           Who made a part, and who sold it to you — recorded on every bag so a
           finished unit traces back to both.

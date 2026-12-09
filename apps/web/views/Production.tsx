@@ -11,7 +11,7 @@ export default function Production({ canStart }: { canStart: boolean }) {
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <H1 className="text-card-title">Production</H1>
+          <H1 className="text-h3 md:text-h2">Production</H1>
           <Muted>
             A run draws from specific component batches. Output is logged in
             blocks, each getting one ID shared by all its units.

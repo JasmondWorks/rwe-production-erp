@@ -59,7 +59,7 @@ export function BagLabel({
         </div>
 
         <div className="print-label flex flex-col gap-1 rounded-md border border-card-line-strong bg-card-raised p-4">
-          <BatchCodeTag code={bag.code} className="self-start text-h3" />
+          <BatchCodeTag code={bag.code} className="print-code self-start text-h3" />
           <span className="font-mono text-caption text-text-2">{bag.component.sku}</span>
           <H3 className="text-body">
             {bag.component.name}

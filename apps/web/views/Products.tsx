@@ -157,7 +157,7 @@ export default function Products() {
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <H1 className="text-card-title">Products</H1>
+          <H1 className="text-h3 md:text-h2">Products</H1>
           <Muted>
             What you build. A product needs a bill of materials before a
             production run can start.

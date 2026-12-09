@@ -99,11 +99,75 @@ export function Table<T>({
     onSortChange({ key, dir });
   };
 
+  // The row's headline on a card; falls back to the first column.
+  const primary = columns.find((column) => column.primary) ?? columns[0];
+  /**
+   * An action cluster has no header AND no mobile label; it goes to the card's
+   * footer. A header-less column that still names itself (a status badge, say)
+   * is data, and gets a labelled row like everything else.
+   */
+  const isAction = (column: TableColumn<T>) =>
+    !column.mobileLabel && (column.header === "" || column.header === undefined);
+  const detailColumns = columns.filter((column) => column !== primary && !isAction(column));
+  const actionColumns = columns.filter((column) => column !== primary && isAction(column));
+
+  const labelFor = (column: TableColumn<T>) =>
+    column.mobileLabel ?? (typeof column.header === "string" ? column.header : column.key);
+
   return (
     <div className="flex flex-col gap-3">
+      {/*
+        Narrow screens get one card per row. The same eight columns in a table
+        are only reachable by dragging it sideways, which is the wrong
+        interaction for a job done one-handed on a warehouse floor.
+      */}
+      <ul className="flex flex-col gap-2 md:hidden">
+        {rows.map((row) => (
+          <li
+            key={rowKey(row)}
+            onClick={onRowClick ? () => onRowClick(row) : undefined}
+            className={cn(
+              "flex flex-col gap-2.5 rounded-lg border border-card-line bg-card-fill p-3",
+              "transition-colors",
+              onRowClick && "cursor-pointer hover:bg-card-hover",
+            )}
+          >
+            {primary ? (
+              <div className="text-body text-text-1">{primary.cell(row)}</div>
+            ) : null}
+
+            {detailColumns.length > 0 ? (
+              <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+                {detailColumns.map((column) => (
+                  <div key={column.key} className="contents">
+                    <dt className="text-caption text-text-3">{labelFor(column)}</dt>
+                    <dd
+                      className={cn(
+                        "text-body-sm text-text-1",
+                        column.numeric && "numeric justify-self-end",
+                      )}
+                    >
+                      {column.cell(row)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+
+            {actionColumns.length > 0 ? (
+              <div className="flex flex-wrap justify-end gap-2 border-t border-card-line pt-2.5">
+                {actionColumns.map((column) => (
+                  <div key={column.key}>{column.cell(row)}</div>
+                ))}
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+
       {/* Wide tables scroll inside their own container, so the page body never
           scrolls horizontally. */}
-      <div className="w-full overflow-x-auto">
+      <div className="hidden w-full overflow-x-auto md:block">
         <table className="w-full caption-bottom border-collapse text-body-sm">
           <caption className="sr-only">{caption}</caption>
           <thead className="[&_tr]:border-b [&_tr]:border-card-line">

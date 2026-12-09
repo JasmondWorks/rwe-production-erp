@@ -23,7 +23,7 @@ export default function AddToInventory() {
           </Link>
         </Button>
         <div>
-          <H1 className="text-card-title">Add to inventory</H1>
+          <H1 className="text-h3 md:text-h2">Add to inventory</H1>
           <Muted>
             One bag, carton or reel at a time. Saving mints the code that goes
             on the label and follows it into production.

@@ -60,7 +60,14 @@ export function BagsPanel() {
   const [adjusting, setAdjusting] = useState<ComponentBatch | null>(null);
 
   const columns: readonly TableColumn<ComponentBatch>[] = [
-    { key: "code", header: "Bag", cell: (row) => <BatchCodeTag code={row.code} /> },
+    {
+      key: "code",
+      header: "Bag",
+      // On a phone the printed code leads the card — it is what the operator
+      // is holding and what every later step refers to.
+      primary: true,
+      cell: (row) => <BatchCodeTag code={row.code} />,
+    },
     {
       key: "component",
       header: "Component",
@@ -93,6 +100,8 @@ export function BagsPanel() {
     {
       key: "arrivalDate",
       header: "Arrived",
+      // A date split across two lines reads as two facts.
+      className: "whitespace-nowrap",
       cell: (row) => formatDate(row.arrivalDate),
     },
     {
@@ -110,6 +119,8 @@ export function BagsPanel() {
     {
       key: "status",
       header: "",
+      // The badge speaks for itself in a table column; a card row needs a name.
+      mobileLabel: "Status",
       cell: (row) =>
         row.isExhausted ? <Badge variant="secondary">Empty</Badge> : <Badge>In stock</Badge>,
     },
@@ -145,7 +156,7 @@ export function BagsPanel() {
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-end gap-4">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <InputGroup
           label="Search"
           placeholder="CB-2026-0001, a lot ref, or a SKU"
@@ -155,7 +166,7 @@ export function BagsPanel() {
             void setSearch(next === "" ? null : next);
             void setPageParam(null);
           }}
-          className="max-w-sm"
+          className="w-full sm:w-80"
           inputClassName="font-mono"
         />
         <InputGroup

@@ -15,7 +15,7 @@ export function Toaster(props: ToasterProps) {
           description: "!text-text-3",
           actionButton: "!bg-accent !text-primary-foreground",
           cancelButton: "!bg-card-fill !text-text-1",
-          error: "!border-coral-border !bg-coral-soft !text-coral",
+          error: "!border-coral-border !bg-coral-soft !text-coral-text",
           success: "!border-accent-border !bg-accent-tint !text-accent",
           warning: "!border-amber-border !bg-amber-soft !text-amber",
         },

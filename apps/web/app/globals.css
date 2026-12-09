@@ -24,7 +24,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--primary-fg);
   --color-destructive: var(--coral);
-  --color-destructive-foreground: #ffffff;
+  --color-destructive-foreground: var(--destructive-fg);
   --color-border: var(--card-line);
   --color-input: var(--card-line);
   --color-ring: var(--accent-border);
@@ -45,6 +45,7 @@
   --color-info-tint: var(--info-tint);
   --color-info-border: var(--info-border);
   --color-coral: var(--coral);
+  --color-coral-text: var(--coral-text);
   --color-coral-soft: var(--coral-soft);
   --color-coral-border: var(--coral-border);
   --color-amber: var(--amber);
@@ -118,6 +119,9 @@
   --info-border: rgba(56, 189, 248, 0.38);
 
   --coral: #ff6857;
+  /* --coral itself is only 4.1:1 on its own tint; this is the readable
+     sibling for TEXT on coral-soft. Amber and info already clear 4.5:1. */
+  --coral-text: #ff9a8e;
   --coral-soft: rgba(255, 104, 87, 0.16);
   --coral-border: rgba(255, 104, 87, 0.38);
 
@@ -128,9 +132,13 @@
 
   --text-1: #ffffff;
   --text-2: rgba(255, 255, 255, 0.68);
-  --text-3: rgba(255, 255, 255, 0.44);
+  /* 0.44 composited to 4.37:1 on base and 4.12:1 inside an input —
+     both under the 4.5:1 floor for body and placeholder text. */
+  --text-3: rgba(255, 255, 255, 0.52);
 
   --primary-fg: #06231a;
+  /* Bright coral: white is 2.85:1 on it, dark ink is 6.44:1. */
+  --destructive-fg: #2a0a06;
 
   --radius-lg: 16px;
   --radius-md: 12px;
@@ -160,6 +168,8 @@
   --info-border: rgba(2, 132, 199, 0.3);
 
   --coral: #e11d48;
+  /* 4.0:1 on its own tint in this theme, so text goes darker rather than lighter. */
+  --coral-text: #ab1134;
   --coral-soft: rgba(225, 29, 72, 0.1);
   --coral-border: rgba(225, 29, 72, 0.3);
 
@@ -169,9 +179,12 @@
 
   --text-1: #0f172a;
   --text-2: #475569;
-  --text-3: #64748b;
+  /* Was #64748b: 4.34:1 on --card-fill, under the 4.5:1 floor. */
+  --text-3: #5d6b80;
 
   --primary-fg: #ffffff;
+  /* Deep crimson: white is 4.7:1, dark ink only 3.91:1 — inverted. */
+  --destructive-fg: #ffffff;
 
   --radius-lg: 16px;
   --radius-md: 12px;
@@ -186,6 +199,54 @@
   body {
     @apply bg-background text-foreground font-sans;
   }
+
+  /*
+   * Surfaces the browser draws for us still belong to the design system.
+   * Left alone they ship Chrome's blue and the OS scrollbar, which is the
+   * clearest tell that a page was assembled rather than built.
+   */
+  ::selection {
+    background: var(--accent-tint);
+    color: var(--text-1);
+  }
+
+  /* Codes are read character by character off a physical label. */
+  input,
+  textarea {
+    caret-color: var(--accent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--card-line-strong) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--card-line-strong);
+    border: 3px solid transparent;
+    background-clip: content-box;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--text-3);
+    background-clip: content-box;
+  }
+
+  /* A printed code is a measurement: the glyphs must align and never wrap. */
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* Quantities are the point of this product, so digits line up down a column. */
@@ -195,9 +256,19 @@
 }
 
 /*
- * Printing bag labels. The modal is a screen affordance; on paper only the
- * labels themselves should appear, each sized to a standard adhesive label.
+ * Printing bag labels on an ORDINARY A4/Letter printer — the confirmed setup,
+ * not a dedicated label printer. Labels sit on a normal page at a size that
+ * cuts out cleanly and still reads at arm's length on a shelf.
+ *
+ * The modal around them is a screen affordance, so only the labels reach
+ * paper. Black on white regardless of theme: the dark palette would waste
+ * toner and read worse.
  */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
 @media print {
   body * {
     visibility: hidden;
@@ -208,11 +279,20 @@
   }
   .print-label {
     break-inside: avoid;
-    border: 1px solid #000 !important;
+    border: 1px dashed #000 !important;
     background: #fff !important;
     color: #000 !important;
-    width: 62mm;
-    min-height: 29mm;
-    padding: 3mm;
+    width: 85mm;
+    min-height: 48mm;
+    padding: 6mm;
+    border-radius: 0 !important;
+  }
+  /* The code is the whole point of the label; print it big enough to read. */
+  .print-label .print-code {
+    font-size: 18pt !important;
+    letter-spacing: 0.02em;
+    background: transparent !important;
+    border-color: #000 !important;
+    color: #000 !important;
   }
 }

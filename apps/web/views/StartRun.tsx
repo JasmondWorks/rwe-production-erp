@@ -16,7 +16,7 @@ export default function StartRun() {
           <ChevronLeft className="size-3.5" />
           All runs
         </Link>
-        <H1 className="mt-2 text-card-title">Start a production batch</H1>
+        <H1 className="mt-2 text-h3 md:text-h2">Start a production batch</H1>
         <Muted>
           Pick the product, then one batch per component. The run draws from
           exactly those bags.

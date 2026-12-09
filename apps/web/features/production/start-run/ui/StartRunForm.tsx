@@ -234,7 +234,7 @@ export function StartRunForm() {
                         <span className="numeric text-text-1">{unitsFromPick}</span> units
                       </Muted>
                     ) : options.length === 0 ? (
-                      <Muted className="text-coral">
+                      <Muted className="text-coral-text">
                         Record a delivery for this component first.
                       </Muted>
                     ) : null}

@@ -13,7 +13,7 @@ const alertVariants = cva(
     variants: {
       variant: {
         default: "border-card-line bg-card-fill text-text-2",
-        destructive: "border-coral-border bg-coral-soft text-coral",
+        destructive: "border-coral-border bg-coral-soft text-coral-text",
         success: "border-accent-border bg-accent-tint text-accent",
         warning: "border-amber-border bg-amber-soft text-amber",
         info: "border-info-border bg-info-tint text-info",

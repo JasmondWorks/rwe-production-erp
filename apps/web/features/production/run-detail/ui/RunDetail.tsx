@@ -64,7 +64,7 @@ export function RunDetail({ runId, canAct }: { runId: string; canAct: boolean })
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <H1 className="font-mono text-card-title">{run.code}</H1>
+            <H1 className="font-mono text-h3 tracking-tight md:text-h2">{run.code}</H1>
             <RunStatusBadge status={run.status} />
           </div>
           <Muted>
@@ -165,7 +165,7 @@ export function RunDetail({ runId, canAct }: { runId: string; canAct: boolean })
                   → {source.unitsAvailable} units
                 </span>
                 {source.qtyRemaining === 0 ? (
-                  <span className="text-caption text-coral">empty</span>
+                  <span className="text-caption text-coral-text">empty</span>
                 ) : isBinding ? (
                   <span className="text-caption text-amber">runs out first</span>
                 ) : null}

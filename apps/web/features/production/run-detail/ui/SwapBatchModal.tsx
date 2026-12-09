@@ -108,7 +108,7 @@ function SwapBatchForm({
                   <span className="font-mono text-caption text-text-2">{source.sku}</span>
                   <span className="text-text-1">{source.name}</span>
                   <BatchCodeTag code={source.batchCode} />
-                  <span className="text-caption text-coral">empty</span>
+                  <span className="text-caption text-coral-text">empty</span>
                 </div>
 
                 <InputGroup

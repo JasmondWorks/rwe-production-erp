@@ -27,7 +27,7 @@ export default function Inventory() {
   return (
     <section className="flex flex-col gap-6">
       <div>
-        <H1 className="text-card-title">Inventory</H1>
+        <H1 className="text-h3 md:text-h2">Inventory</H1>
         <Muted>
           Components are tracked in bags, not units — each bag carries its own
           printed code for the rest of its life.

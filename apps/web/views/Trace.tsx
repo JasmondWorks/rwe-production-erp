@@ -42,7 +42,7 @@ export default function Trace() {
   return (
     <section className="flex flex-col gap-6">
       <div>
-        <H1 className="text-card-title">Trace &amp; Recall</H1>
+        <H1 className="text-h3 md:text-h2">Trace &amp; Recall</H1>
         <Muted>
           Enter a bag code (CB-…) to find every unit containing it, or a unit ID
           (PB-…-A) to see exactly what went into it.

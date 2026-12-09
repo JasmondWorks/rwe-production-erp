@@ -89,7 +89,7 @@ export default function ProductDetail({
           All products
         </Link>
         <div className="mt-2 flex items-center gap-2">
-          <H1 className="font-mono text-card-title">{product.sku}</H1>
+          <H1 className="font-mono text-h3 tracking-tight md:text-h2">{product.sku}</H1>
           {product.isActive ? null : <Badge variant="secondary">Inactive</Badge>}
         </div>
         <Muted>{product.name}</Muted>

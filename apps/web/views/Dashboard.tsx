@@ -22,7 +22,7 @@ export default function Dashboard() {
   return (
     <section className="flex flex-col gap-6">
       <div>
-        <H1 className="text-card-title">
+        <H1 className="text-h3 md:text-h2">
           Welcome back{user ? `, ${user.name.split(" ")[0]}` : ""}
         </H1>
         <Muted>{role ? `Signed in as ${ROLE_LABELS[role]}.` : null}</Muted>
