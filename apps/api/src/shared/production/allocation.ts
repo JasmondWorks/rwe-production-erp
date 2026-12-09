@@ -22,6 +22,22 @@ export interface ActiveSource {
   componentId: string;
   componentBatchId: string;
   qtyRemaining: number;
+  /**
+   * The bag a draw continues into once this one is empty.
+   *
+   * Set only for a roll-over bridge, which holds exactly one unit's worth and
+   * names the bag that topped it up. It is what lets ONE sub-batch span the
+   * bag change: the bridge is drained first, the rest comes from the
+   * replacement, and both are recorded with their own quantities. Without it
+   * the bridge would have to be closed out on its own, forcing a one-unit
+   * block into a shop that logs in groups.
+   */
+  spillTo?: { componentBatchId: string; qtyRemaining: number };
+}
+
+/** Everything a source can supply, bridge plus the bag queued behind it. */
+export function capacityOf(source: ActiveSource): number {
+  return source.qtyRemaining + (source.spillTo?.qtyRemaining ?? 0);
 }
 
 export interface Requirement {
@@ -83,7 +99,7 @@ export function maxUnitsFor(
   for (const line of bom) {
     const source = byComponent.get(line.componentId);
     if (!source) return 0;
-    limit = Math.min(limit, Math.floor(source.qtyRemaining / line.qtyPerUnit));
+    limit = Math.min(limit, Math.floor(capacityOf(source) / line.qtyPerUnit));
   }
 
   return limit === Number.POSITIVE_INFINITY ? 0 : limit;
@@ -196,7 +212,7 @@ export function shortfallsFor(
     if (requirement.required === 0) return [];
 
     const source = byComponent.get(requirement.componentId);
-    const available = source?.qtyRemaining ?? 0;
+    const available = source ? capacityOf(source) : 0;
     if (available >= requirement.required) return [];
 
     return [
@@ -246,13 +262,40 @@ export function drawsFor(
     // Guaranteed present: shortfallsFor reports a missing source for
     // any component with a non-zero requirement.
     const source = byComponent.get(line.componentId)!;
+
+    // Within capacity of the first bag: one draw, as always.
+    if (qty <= source.qtyRemaining || !source.spillTo) {
+      return [
+        {
+          componentId: line.componentId,
+          componentBatchId: source.componentBatchId,
+          qty,
+          qtyForUnits,
+          qtyDamaged,
+        },
+      ];
+    }
+
+    // Spanning the bag change: drain the bridge, take the rest from the bag
+    // queued behind it. Damage is attributed to the bridge first for the same
+    // reason the units are — it is the bag being emptied.
+    const fromBridge = source.qtyRemaining;
+    const damagedFromBridge = Math.min(qtyDamaged, fromBridge);
+
     return [
       {
         componentId: line.componentId,
         componentBatchId: source.componentBatchId,
-        qty,
-        qtyForUnits,
-        qtyDamaged,
+        qty: fromBridge,
+        qtyForUnits: fromBridge - damagedFromBridge,
+        qtyDamaged: damagedFromBridge,
+      },
+      {
+        componentId: line.componentId,
+        componentBatchId: source.spillTo.componentBatchId,
+        qty: qty - fromBridge,
+        qtyForUnits: qtyForUnits - (fromBridge - damagedFromBridge),
+        qtyDamaged: qtyDamaged - damagedFromBridge,
       },
     ];
   });

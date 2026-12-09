@@ -42,6 +42,9 @@ export interface SourceRow {
   lotRef: string | null;
   qtyRemaining: number;
   kind: 'STANDARD' | 'ROLL_OVER';
+  /** Set on a roll-over bridge: the bag the draw continues into. */
+  queuedNextBatchId: string | null;
+  queuedNextQtyRemaining: number | null;
 }
 
 const SELECT_RUN = Prisma.sql`
@@ -151,13 +154,15 @@ export const productionRepository = {
       SELECT
         s."componentId", c."sku", c."name", c."value", pb."qtyPerUnit",
         s."componentBatchId", cb."code" AS "batchCode",
-        m."name" AS "manufacturer", cb."lotRef", cb."qtyRemaining", cb."kind"
+        m."name" AS "manufacturer", cb."lotRef", cb."qtyRemaining", cb."kind",
+        s."queuedNextBatchId", qn."qtyRemaining" AS "queuedNextQtyRemaining"
       FROM "ProductionBatchSource" s
       JOIN "Component" c ON c."id" = s."componentId"
       JOIN "ComponentBatch" cb ON cb."id" = s."componentBatchId"
       LEFT JOIN "Manufacturer" m ON m."id" = cb."manufacturerId"
       JOIN "ProductionBomItem" pb
         ON pb."batchId" = s."batchId" AND pb."componentId" = s."componentId"
+      LEFT JOIN "ComponentBatch" qn ON qn."id" = s."queuedNextBatchId"
       WHERE s."batchId" = ${batchId} AND s."supersededAt" IS NULL
       ORDER BY c."sku"
     `,
@@ -175,13 +180,15 @@ export const productionRepository = {
       SELECT DISTINCT ON (s."componentId")
         s."componentId", c."sku", c."name", c."value", pb."qtyPerUnit",
         s."componentBatchId", cb."code" AS "batchCode",
-        m."name" AS "manufacturer", cb."lotRef", cb."qtyRemaining", cb."kind"
+        m."name" AS "manufacturer", cb."lotRef", cb."qtyRemaining", cb."kind",
+        s."queuedNextBatchId", qn."qtyRemaining" AS "queuedNextQtyRemaining"
       FROM "ProductionBatchSource" s
       JOIN "Component" c ON c."id" = s."componentId"
       JOIN "ComponentBatch" cb ON cb."id" = s."componentBatchId"
       LEFT JOIN "Manufacturer" m ON m."id" = cb."manufacturerId"
       JOIN "ProductionBomItem" pb
         ON pb."batchId" = s."batchId" AND pb."componentId" = s."componentId"
+      LEFT JOIN "ComponentBatch" qn ON qn."id" = s."queuedNextBatchId"
       WHERE s."batchId" = ${batchId}
         AND s."supersededAt" IS NOT NULL
         AND NOT EXISTS (

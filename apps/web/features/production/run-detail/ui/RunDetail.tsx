@@ -273,7 +273,12 @@ export function RunDetail({ runId, canAct }: { runId: string; canAct: boolean })
 
               <div className="flex flex-col gap-1 border-t border-card-line pt-2">
                 {subBatch.consumption.map((entry) => (
-                  <div key={entry.componentId} className="flex flex-col gap-0.5">
+                  // A sub-batch that spans a roll-over bridge has TWO rows for
+                  // one component, so the component alone is no longer unique.
+                  <div
+                    key={`${entry.componentId}-${entry.componentBatchId}`}
+                    className="flex flex-col gap-0.5"
+                  >
                     <div className="flex flex-wrap items-center gap-2 text-caption">
                       <BatchCodeTag code={entry.batchCode} />
                       <span className="font-mono text-text-2">{entry.sku}</span>
