@@ -20,7 +20,7 @@ import { InputGroup } from "@/shared/ui/input-group";
 import Modal from "@/shared/ui/modal";
 import { Pagination, Table, type TableColumn } from "@/shared/ui/Table";
 import { toast } from "@/shared/ui/toast";
-import { H1, Muted } from "@/shared/ui/typography";
+import { Muted } from "@/shared/ui/typography";
 import { useMasterDataQuery } from "@/widgets/master-data";
 
 /**
@@ -32,12 +32,13 @@ import { useMasterDataQuery } from "@/widgets/master-data";
 type ComponentFormValues = z.input<typeof createComponentSchema>;
 
 /**
- * Components: a specific type and value within a category.
+ * The CATALOGUE half of Inventory: what a component IS, independent of how
+ * many are on the shelf.
  *
- * On-hand and the low flag are derived from the bags, so this screen never
+ * On-hand and the low flag are derived from the bags, so this panel never
  * stores a quantity — it reports what the ledger says.
  */
-export default function Components() {
+export function ComponentsPanel() {
   const { role } = useAuth();
   const canManage = role === "ADMIN" || role === "STORE";
 
@@ -186,13 +187,10 @@ export default function Components() {
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <H1 className="text-card-title">Components</H1>
-          <Muted>
-            A specific type and value within a category. On-hand is the sum of
-            every bag on the shelf.
-          </Muted>
-        </div>
+        <Muted className="max-w-prose">
+          A component is a specific type and value within a category. On-hand is
+          the sum of every bag on the shelf.
+        </Muted>
         {canManage ? (
           <Button
             size="sm"
@@ -243,7 +241,7 @@ export default function Components() {
         onRetry={() => void list.refetch()}
         emptyTitle="No components match"
         emptyDescription={
-          canManage ? "Add a component, then record a delivery to stock it." : undefined
+          canManage ? "Add a component, then log a bag of it into inventory." : undefined
         }
         footer={
           list.meta ? (

@@ -40,7 +40,7 @@ export const dashboardResponse = z.object({
       code: z.string(),
       componentSku: z.string(),
       componentName: z.string(),
-      manufacturerName: z.string(),
+      manufacturerName: z.string().nullable(),
       qtyReceived: z.number(),
       arrivalDate: dt,
     }),

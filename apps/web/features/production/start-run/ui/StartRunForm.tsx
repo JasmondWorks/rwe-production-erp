@@ -222,7 +222,7 @@ export function StartRunForm() {
                       }
                       options={options.map((bag) => ({
                         value: bag.id,
-                        label: `${bag.code} · ${bag.manufacturer.name} · ${bag.qtyRemaining.toLocaleString()} left`,
+                        label: `${bag.code} · ${bag.manufacturer?.name ?? "unknown maker"} · ${bag.qtyRemaining.toLocaleString()} left`,
                       }))}
                       value={picks[line.componentId] ?? ""}
                       onValueChange={(next) => setPick(line.componentId, next)}

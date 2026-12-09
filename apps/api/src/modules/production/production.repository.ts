@@ -38,7 +38,7 @@ export interface SourceRow {
   qtyPerUnit: number;
   componentBatchId: string;
   batchCode: string;
-  manufacturer: string;
+  manufacturer: string | null;
   lotRef: string | null;
   qtyRemaining: number;
 }
@@ -154,7 +154,7 @@ export const productionRepository = {
       FROM "ProductionBatchSource" s
       JOIN "Component" c ON c."id" = s."componentId"
       JOIN "ComponentBatch" cb ON cb."id" = s."componentBatchId"
-      JOIN "Manufacturer" m ON m."id" = cb."manufacturerId"
+      LEFT JOIN "Manufacturer" m ON m."id" = cb."manufacturerId"
       JOIN "ProductionBomItem" pb
         ON pb."batchId" = s."batchId" AND pb."componentId" = s."componentId"
       WHERE s."batchId" = ${batchId} AND s."supersededAt" IS NULL
@@ -227,7 +227,7 @@ export const productionRepository = {
         sku: string;
         componentBatchId: string;
         batchCode: string;
-        manufacturer: string;
+        manufacturer: string | null;
         qtyConsumed: number;
       }[]
     >`
@@ -239,7 +239,7 @@ export const productionRepository = {
       JOIN "ProductionSubBatch" sb ON sb."id" = sbs."subBatchId"
       JOIN "Component" c ON c."id" = sbs."componentId"
       JOIN "ComponentBatch" cb ON cb."id" = sbs."componentBatchId"
-      JOIN "Manufacturer" m ON m."id" = cb."manufacturerId"
+      LEFT JOIN "Manufacturer" m ON m."id" = cb."manufacturerId"
       WHERE sb."batchId" = ${batchId}
       ORDER BY c."sku"
     `,

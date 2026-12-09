@@ -69,7 +69,7 @@ export const dashboardRepository = {
         code: string;
         componentSku: string;
         componentName: string;
-        manufacturerName: string;
+        manufacturerName: string | null;
         qtyReceived: number;
         arrivalDate: Date;
       }[]
@@ -80,7 +80,7 @@ export const dashboardRepository = {
              cb."qtyReceived", cb."arrivalDate"
       FROM "ComponentBatch" cb
       JOIN "Component" c ON c."id" = cb."componentId"
-      JOIN "Manufacturer" m ON m."id" = cb."manufacturerId"
+      LEFT JOIN "Manufacturer" m ON m."id" = cb."manufacturerId"
       ORDER BY cb."createdAt" DESC LIMIT ${limit}
     `,
 

@@ -75,7 +75,6 @@ export function AddBatchForm() {
     setError(null);
 
     if (!componentId) return setError("Pick which component is in the bag.");
-    if (!manufacturer.ref) return setError("Say who made it.");
     if (!Number.isFinite(quantity) || quantity < 1) {
       return setError("Quantity must be a whole number, 1 or more.");
     }
@@ -145,7 +144,8 @@ export function AddBatchForm() {
           <H3>Where it came from</H3>
           <Muted>
             Pick from the list, or type a name that is not there yet — it gets
-            created and the bag traces back to it like any other.
+            created and the bag traces back to it like any other. Both are
+            optional: an unknown maker must not stop you logging the bag.
           </Muted>
         </div>
 
@@ -154,11 +154,11 @@ export function AddBatchForm() {
             <InputGroup
               label="Manufacturer"
               type="combobox"
-              required
               placeholder="Who made it"
               options={manufacturerOptions}
               value={manufacturer.value}
               onValueChange={manufacturer.setValue}
+              helpText="Optional — a brokered bag may carry no maker's mark."
             />
             {manufacturer.isNew ? (
               <Muted className="flex items-center gap-1 text-accent">

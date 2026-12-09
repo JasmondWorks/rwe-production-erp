@@ -14,8 +14,8 @@ export interface BagOriginRow {
   componentSku: string;
   componentName: string;
   componentValue: string | null;
-  manufacturerId: string;
-  manufacturerName: string;
+  manufacturerId: string | null;
+  manufacturerName: string | null;
   supplierId: string | null;
   supplierName: string | null;
   lotRef: string | null;
@@ -36,7 +36,7 @@ const SELECT_BAG = Prisma.sql`
     cb."qtyReceived", cb."qtyRemaining"
   FROM "ComponentBatch" cb
   JOIN "Component" c ON c."id" = cb."componentId"
-  JOIN "Manufacturer" m ON m."id" = cb."manufacturerId"
+  LEFT JOIN "Manufacturer" m ON m."id" = cb."manufacturerId"
   LEFT JOIN "Supplier" s ON s."id" = cb."supplierId"
 `;
 

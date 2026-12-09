@@ -6,7 +6,7 @@ import { ArrowRightLeft, PackageSearch, TriangleAlert } from "lucide-react";
 import { useDashboard } from "@/entities/dashboard";
 import { useAuth } from "@/shared/auth/AuthProvider";
 import { ROLE_LABELS } from "@/shared/config/roles";
-import { ROUTES } from "@/shared/config/routes";
+import { INVENTORY_TABS, ROUTES } from "@/shared/config/routes";
 import { formatDate } from "@/shared/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Badge } from "@/shared/ui/badge";
@@ -129,7 +129,7 @@ export default function Dashboard() {
               <div className="flex items-center justify-between">
                 <H3>Order these</H3>
                 <Link
-                  href={`${ROUTES.COMPONENTS}?`}
+                  href={INVENTORY_TABS.COMPONENTS}
                   className="text-caption text-accent underline-offset-4 hover:underline"
                 >
                   All components
@@ -202,10 +202,10 @@ export default function Dashboard() {
               <div className="flex items-center justify-between">
                 <H3>Recently added to inventory</H3>
                 <Link
-                  href={ROUTES.STOCK}
+                  href={ROUTES.INVENTORY}
                   className="text-caption text-accent underline-offset-4 hover:underline"
                 >
-                  All stock
+                  All bags
                 </Link>
               </div>
               {summary.recentIntake.length === 0 ? (

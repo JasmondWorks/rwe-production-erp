@@ -11,8 +11,8 @@ export interface BatchRow {
   componentName: string;
   componentValue: string | null;
   componentUnit: string;
-  manufacturerId: string;
-  manufacturerName: string;
+  manufacturerId: string | null;
+  manufacturerName: string | null;
   supplierId: string | null;
   supplierName: string | null;
   qtyReceived: number;
@@ -35,7 +35,7 @@ const SELECT_BATCH = Prisma.sql`
     b."departureDate", b."arrivalDate", b."note", b."createdAt"
   FROM "ComponentBatch" b
   JOIN "Component" c ON c."id" = b."componentId"
-  JOIN "Manufacturer" m ON m."id" = b."manufacturerId"
+  LEFT JOIN "Manufacturer" m ON m."id" = b."manufacturerId"
   LEFT JOIN "Supplier" s ON s."id" = b."supplierId"
 `;
 

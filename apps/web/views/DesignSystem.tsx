@@ -13,6 +13,7 @@ import { Loader } from "@/shared/ui/loader";
 import Modal from "@/shared/ui/modal";
 import { ConfirmationModal } from "@/shared/ui/Modal/Modals/ConfirmationModal";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { Pagination, Table, type TableColumn, type TableSort } from "@/shared/ui/Table";
 import { ThemeToggle } from "@/shared/ui/ThemeToggle";
 import { toast } from "@/shared/ui/toast";
@@ -125,6 +126,7 @@ export default function DesignSystem() {
   const [text, setText] = useState("");
   const [select, setSelect] = useState("COUNT_CORRECTION");
   const [combobox, setCombobox] = useState("");
+  const [tab, setTab] = useState("bags");
   const [radio, setRadio] = useState("INCREASE");
   const [checked, setChecked] = useState(false);
   const [switched, setSwitched] = useState(true);
@@ -208,6 +210,27 @@ export default function DesignSystem() {
           <Badge variant="warning">Low stock</Badge>
           <Badge variant="destructive">Cancelled</Badge>
         </div>
+      </Section>
+
+      <Section
+        title="Tabs"
+        note="Radix owns roving focus and arrow keys. Drive value/onValueChange from nuqs when the selection should survive a reload — the URL owns the active tab."
+      >
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList>
+            <TabsTrigger value="bags">Bags</TabsTrigger>
+            <TabsTrigger value="components">Components</TabsTrigger>
+            <TabsTrigger value="disabled" disabled>
+              Disabled
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="bags">
+            <Muted>Every physical bag on the shelf.</Muted>
+          </TabsContent>
+          <TabsContent value="components">
+            <Muted>The catalogue behind the bags.</Muted>
+          </TabsContent>
+        </Tabs>
       </Section>
 
       <Section title="Alert">

@@ -98,7 +98,7 @@ const sourceView = z.object({
   componentBatchId: id,
   /** The code printed on the physical bag. */
   batchCode: z.string(),
-  manufacturer: z.string(),
+  manufacturer: z.string().nullable(),
   lotRef: z.string().nullable(),
   qtyRemaining: z.number(),
   /** Units this bag alone could still cover: floor(remaining / qtyPerUnit). */
@@ -122,7 +122,7 @@ export const subBatchResponse = z.object({
       sku: z.string(),
       componentBatchId: id,
       batchCode: z.string(),
-      manufacturer: z.string(),
+      manufacturer: z.string().nullable(),
       qtyConsumed: z.number(),
     }),
   ),

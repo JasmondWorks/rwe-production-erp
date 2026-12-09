@@ -17,9 +17,9 @@ export default function AddToInventory() {
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
         <Button asChild variant="ghost" size="sm" className="self-start">
-          <Link href={ROUTES.STOCK}>
+          <Link href={ROUTES.INVENTORY}>
             <ArrowLeft />
-            Stock
+            Inventory
           </Link>
         </Button>
         <div>

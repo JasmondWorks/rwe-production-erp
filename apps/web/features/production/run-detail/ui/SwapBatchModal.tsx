@@ -124,7 +124,7 @@ function SwapBatchForm({
                   }
                   options={options.map((bag) => ({
                     value: bag.id,
-                    label: `${bag.code} · ${bag.manufacturer.name} · ${bag.qtyRemaining.toLocaleString()} left`,
+                    label: `${bag.code} · ${bag.manufacturer?.name ?? "unknown maker"} · ${bag.qtyRemaining.toLocaleString()} left`,
                   }))}
                   value={picks[source.componentId] ?? ""}
                   onValueChange={(next) =>

@@ -10,7 +10,7 @@ export const metadata = { title: "Categories" };
 export default async function CategoriesPage() {
   const user = await getSessionAction();
   if (!user) redirect(ROUTES.LOGIN);
-  if (!roleCanAccess(user.role, ROUTES.COMPONENTS)) redirect(ROUTES.UNAUTHORIZED);
+  if (!roleCanAccess(user.role, ROUTES.CATEGORIES)) redirect(ROUTES.UNAUTHORIZED);
 
   return <Categories />;
 }

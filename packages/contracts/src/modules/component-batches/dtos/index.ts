@@ -22,7 +22,8 @@ import {
 export const createComponentBatchBody = z
   .object({
     componentId: id,
-    manufacturer: partyRef,
+    /** Who MADE it. Often unknown — a brokered bag may carry no maker's mark. */
+    manufacturer: partyRef.optional(),
     /** Who sold it to us. Unknown for an opening balance or a free sample. */
     supplier: partyRef.optional(),
     qty,
@@ -102,7 +103,7 @@ export const componentBatchResponse = z.object({
     value: z.string().nullable(),
     unit: z.string(),
   }),
-  manufacturer: z.object({ id, name: z.string() }),
+  manufacturer: z.object({ id, name: z.string() }).nullable(),
   supplier: z.object({ id, name: z.string() }).nullable(),
   qtyReceived: z.number(),
   qtyRemaining: z.number(),

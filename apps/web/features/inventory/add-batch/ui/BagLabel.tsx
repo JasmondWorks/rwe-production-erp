@@ -70,8 +70,12 @@ export function BagLabel({
             <dd className="numeric text-text-1">
               {bag.qtyReceived.toLocaleString()} {bag.component.unit}
             </dd>
-            <dt>Made by</dt>
-            <dd className="text-text-1">{bag.manufacturer.name}</dd>
+            {bag.manufacturer ? (
+              <>
+                <dt>Made by</dt>
+                <dd className="text-text-1">{bag.manufacturer.name}</dd>
+              </>
+            ) : null}
             {bag.supplier ? (
               <>
                 <dt>Bought from</dt>

@@ -28,7 +28,10 @@ function toBatchResponse(row: BatchRow): ComponentBatchResponse {
       value: row.componentValue,
       unit: row.componentUnit,
     },
-    manufacturer: { id: row.manufacturerId, name: row.manufacturerName },
+    manufacturer:
+      row.manufacturerId && row.manufacturerName
+        ? { id: row.manufacturerId, name: row.manufacturerName }
+        : null,
     supplier:
       row.supplierId && row.supplierName
         ? { id: row.supplierId, name: row.supplierName }
@@ -98,7 +101,9 @@ export const componentBatchesService = {
     const departureDate = input.departureDate ?? null;
 
     const batchId = await withSerializableTx(async (tx) => {
-      const manufacturerId = await manufacturersService.resolveRef(input.manufacturer, tx);
+      const manufacturerId = input.manufacturer
+        ? await manufacturersService.resolveRef(input.manufacturer, tx)
+        : null;
       const supplierId = input.supplier
         ? await suppliersService.resolveRef(input.supplier, tx)
         : null;

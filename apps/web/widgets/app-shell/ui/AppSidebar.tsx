@@ -12,17 +12,18 @@ interface NavItem {
   label: string;
 }
 
+/**
+ * Five links: the two daily flows, the question they exist to answer, and the
+ * master data behind them. Everything master-data lives under /setup rather
+ * than competing here — it is edited rarely, and a nav that lists it all makes
+ * the two things people do every day harder to find.
+ */
 const NAV_ITEMS: readonly NavItem[] = [
   { href: ROUTES.DASHBOARD, label: "Dashboard" },
-  { href: ROUTES.COMPONENTS, label: "Components" },
-  { href: ROUTES.CATEGORIES, label: "Categories" },
-  { href: ROUTES.MANUFACTURERS, label: "Manufacturers" },
-  { href: ROUTES.STOCK, label: "Stock" },
+  { href: ROUTES.INVENTORY, label: "Inventory" },
   { href: ROUTES.PRODUCTION, label: "Production" },
-  { href: ROUTES.PRODUCTS, label: "Products" },
-  { href: ROUTES.SUPPLIERS, label: "Suppliers" },
   { href: ROUTES.TRACE, label: "Trace" },
-  { href: ROUTES.USERS, label: "Users" },
+  { href: ROUTES.SETUP, label: "Setup" },
 ];
 
 /** Navigation filtered by role (FFR-03) — a hint only; the API still enforces. */

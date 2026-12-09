@@ -22,7 +22,7 @@ import { InputGroup } from "@/shared/ui/input-group";
 import Modal from "@/shared/ui/modal";
 import { Pagination, Table, type TableColumn } from "@/shared/ui/Table";
 import { toast } from "@/shared/ui/toast";
-import { H1, Muted, P } from "@/shared/ui/typography";
+import { Muted, P } from "@/shared/ui/typography";
 
 const REASONS = [
   { value: "COUNT_CORRECTION", label: "Count correction" },
@@ -38,7 +38,7 @@ const REASONS = [
  * The search box accepts the code printed on a label, which is how a
  * storekeeper standing at a shelf actually looks something up.
  */
-export default function Stock() {
+export function BagsPanel() {
   const { role } = useAuth();
   const canAdjust = role === "ADMIN" || role === "STORE";
 
@@ -74,7 +74,12 @@ export default function Stock() {
         </span>
       ),
     },
-    { key: "manufacturer", header: "Made by", cell: (row) => row.manufacturer.name },
+    {
+      key: "manufacturer",
+      header: "Made by",
+      cell: (row) =>
+        row.manufacturer?.name ?? <span className="text-text-3">Unknown</span>,
+    },
     {
       key: "lotRef",
       header: "Lot",
@@ -126,13 +131,10 @@ export default function Stock() {
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <H1 className="text-card-title">Stock</H1>
-          <Muted>
-            Every bag on the shelf. Search by the code printed on a label, or by
-            component SKU.
-          </Muted>
-        </div>
+        <Muted className="max-w-prose">
+          Every physical bag on the shelf. Search by the code printed on a
+          label, or by component SKU.
+        </Muted>
         {canAdjust ? (
           <Button asChild size="sm">
             <Link href={ROUTES.INVENTORY_NEW}>

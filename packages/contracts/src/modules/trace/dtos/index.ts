@@ -11,7 +11,7 @@ const bagOrigin = z.object({
   componentBatchId: id,
   batchCode: z.string(),
   component: z.object({ id, sku: z.string(), name: z.string(), value: z.string().nullable() }),
-  manufacturer: z.object({ id, name: z.string() }),
+  manufacturer: z.object({ id, name: z.string() }).nullable(),
   supplier: z.object({ id, name: z.string() }).nullable(),
   lotRef: z.string().nullable(),
   departureDate: dt.nullable(),

@@ -203,7 +203,9 @@ model ComponentBatch {
   id             String    @id @default(uuid())
   code           String    @unique
   componentId    String
-  manufacturerId String
+  /// Optional: who made the part is not always known at intake, and a bag
+  /// must never be blocked from being logged over a fact nobody has.
+  manufacturerId String?
   supplierId     String?
   qtyReceived    Int
   qtyRemaining   Int
@@ -219,10 +221,10 @@ model ComponentBatch {
   createdById    String
   createdAt      DateTime  @default(now())
 
-  component    Component    @relation(fields: [componentId], references: [id])
-  manufacturer Manufacturer @relation(fields: [manufacturerId], references: [id])
-  supplier     Supplier?    @relation(fields: [supplierId], references: [id])
-  createdBy    User         @relation(fields: [createdById], references: [id])
+  component    Component     @relation(fields: [componentId], references: [id])
+  manufacturer Manufacturer? @relation(fields: [manufacturerId], references: [id])
+  supplier     Supplier?     @relation(fields: [supplierId], references: [id])
+  createdBy    User          @relation(fields: [createdById], references: [id])
 
   movements ComponentMovement[]
   sources   ProductionBatchSource[]

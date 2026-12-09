@@ -19,31 +19,29 @@ export const roleAccessMap: Record<Role, string[]> = {
   ADMIN: ["*"],
   STORE: [
     ROUTES.DASHBOARD,
-    ROUTES.COMPONENTS,
-    `${ROUTES.COMPONENTS}/*`,
+    ROUTES.INVENTORY,
+    `${ROUTES.INVENTORY}/*`,
+    ROUTES.SETUP,
     ROUTES.CATEGORIES,
     ROUTES.MANUFACTURERS,
     ROUTES.SUPPLIERS,
     `${ROUTES.SUPPLIERS}/*`,
     ROUTES.PRODUCTS,
     `${ROUTES.PRODUCTS}/*`,
-    ROUTES.STOCK,
-    `${ROUTES.STOCK}/*`,
     ROUTES.PRODUCTION,
     `${ROUTES.PRODUCTION}/*`,
     ROUTES.TRACE,
   ],
   PRODUCTION: [
     ROUTES.DASHBOARD,
-    ROUTES.COMPONENTS,
-    `${ROUTES.COMPONENTS}/*`,
+    ROUTES.SETUP,
     ROUTES.CATEGORIES,
     ROUTES.MANUFACTURERS,
     ROUTES.PRODUCTS,
     `${ROUTES.PRODUCTS}/*`,
-    // Production reads the shelf but does not log bags onto it, so STOCK is
-    // listed WITHOUT its children — /stock/new is intake, a store job.
-    ROUTES.STOCK,
+    // Production reads the shelf but does not log bags onto it, so INVENTORY
+    // is listed WITHOUT its children — /inventory/new is intake, a store job.
+    ROUTES.INVENTORY,
     ROUTES.PRODUCTION,
     `${ROUTES.PRODUCTION}/*`,
     ROUTES.TRACE,

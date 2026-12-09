@@ -18,6 +18,18 @@ const nextConfig: NextConfig = {
    * erp_session is a first-party cookie, SameSite=Lax holds, and production
    * needs no CORS setup — it works on a bare IP.
    */
+  /**
+   * The nav collapsed to five links and these paths moved. Redirecting rather
+   * than deleting keeps existing bookmarks and printed links working.
+   */
+  async redirects() {
+    return [
+      { source: "/stock", destination: "/inventory", permanent: false },
+      { source: "/stock/new", destination: "/inventory/new", permanent: false },
+      { source: "/components", destination: "/inventory?tab=components", permanent: false },
+    ];
+  },
+
   async rewrites() {
     return [
       { source: "/api/v1/:path*", destination: `${apiInternalUrl}/api/v1/:path*` },

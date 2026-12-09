@@ -143,7 +143,7 @@ export default function Trace() {
                   </span>
                 </div>
                 <Muted>
-                  Made by {entry.manufacturer.name}
+                  {entry.manufacturer ? `Made by ${entry.manufacturer.name}` : "Maker unknown"}
                   {entry.lotRef ? ` · lot ${entry.lotRef}` : ""}
                   {entry.supplier ? ` · bought from ${entry.supplier.name}` : ""}
                   · arrived {formatDate(entry.arrivalDate)}
@@ -170,7 +170,9 @@ export default function Trace() {
               </span>
             </div>
             <Muted>
-              Made by {bag.trace.bag.manufacturer.name}
+              {bag.trace.bag.manufacturer
+                ? `Made by ${bag.trace.bag.manufacturer.name}`
+                : "Maker unknown"}
               {bag.trace.bag.lotRef ? ` · lot ${bag.trace.bag.lotRef}` : ""}
               {bag.trace.bag.supplier ? ` · bought from ${bag.trace.bag.supplier.name}` : ""}
               {" "}· arrived {formatDate(bag.trace.bag.arrivalDate)}

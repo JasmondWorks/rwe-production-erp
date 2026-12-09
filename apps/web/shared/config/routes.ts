@@ -3,15 +3,19 @@ export const ROUTES = {
   CHANGE_PASSWORD: "/change-password",
 
   DASHBOARD: "/",
-  COMPONENTS: "/components",
+
+  // The two flows, plus the question they exist to answer.
+  INVENTORY: "/inventory",
+  INVENTORY_NEW: "/inventory/new",
+  PRODUCTION: "/production",
+  TRACE: "/trace",
+
+  // Master data, reached through /setup rather than the primary nav.
+  SETUP: "/setup",
   CATEGORIES: "/categories",
   MANUFACTURERS: "/manufacturers",
   SUPPLIERS: "/suppliers",
   PRODUCTS: "/products",
-  INVENTORY_NEW: "/stock/new",
-  STOCK: "/stock",
-  PRODUCTION: "/production",
-  TRACE: "/trace",
   USERS: "/users",
 
   UNAUTHORIZED: "/unauthorized",
@@ -19,6 +23,16 @@ export const ROUTES = {
 } as const;
 
 export type Route = (typeof ROUTES)[keyof typeof ROUTES];
+
+/**
+ * ROUTES holds PATHS, because roleCanAccess and the middleware match on
+ * pathname — a query string in there would never match. Tab links are built
+ * here instead.
+ */
+export const INVENTORY_TABS = {
+  BAGS: ROUTES.INVENTORY,
+  COMPONENTS: `${ROUTES.INVENTORY}?tab=components`,
+} as const;
 
 /** Guests only — an authenticated user is bounced to the dashboard. */
 export const AUTH_ROUTES: readonly string[] = [ROUTES.LOGIN];

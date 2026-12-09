@@ -178,7 +178,7 @@ async function main(): Promise<void> {
   for (const bag of bags) {
     console.log(
       `  ${bag.code}  ${bag.component.sku.padEnd(16)} ${(bag.component.value ?? '').padEnd(8)}` +
-        ` mfr=${bag.manufacturer.name.padEnd(30)} lot=${(bag.lotRef ?? '-').padEnd(10)} qty=${bag.qtyRemaining}`,
+        ` mfr=${(bag.manufacturer?.name ?? 'unknown').padEnd(30)} lot=${(bag.lotRef ?? '-').padEnd(10)} qty=${bag.qtyRemaining}`,
     );
   }
 

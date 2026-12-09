@@ -19,7 +19,10 @@ function toBagOrigin(row: BagOriginRow) {
       name: row.componentName,
       value: row.componentValue,
     },
-    manufacturer: { id: row.manufacturerId, name: row.manufacturerName },
+    manufacturer:
+      row.manufacturerId && row.manufacturerName
+        ? { id: row.manufacturerId, name: row.manufacturerName }
+        : null,
     supplier:
       row.supplierId && row.supplierName
         ? { id: row.supplierId, name: row.supplierName }
