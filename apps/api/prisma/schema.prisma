@@ -33,6 +33,12 @@ enum Role {
   PRODUCTION
 }
 
+/// Components sit ready to use in the assembly hall; batches in the store.
+enum StorageArea {
+  ASSEMBLY_HALL
+  STORE
+}
+
 enum ProductionStatus {
   DRAFT
   IN_PROGRESS
@@ -144,6 +150,48 @@ model Supplier {
   shipments        ReceivedShipment[]
 }
 
+/// Storage is rack > location > bin. Names are unique within their parent, so
+/// "bin 01" can exist in many locations and still be one exact place.
+model Rack {
+  id        String      @id @default(uuid())
+  area      StorageArea
+  name      String
+  createdAt DateTime    @default(now())
+
+  locations        Location[]
+  components       Component[]
+  componentBatches ComponentBatch[]
+
+  @@unique([area, name])
+}
+
+model Location {
+  id        String   @id @default(uuid())
+  rackId    String
+  name      String
+  createdAt DateTime @default(now())
+
+  rack             Rack             @relation(fields: [rackId], references: [id])
+  bins             Bin[]
+  components       Component[]
+  componentBatches ComponentBatch[]
+
+  @@unique([rackId, name])
+}
+
+model Bin {
+  id         String   @id @default(uuid())
+  locationId String
+  name       String
+  createdAt  DateTime @default(now())
+
+  location         Location         @relation(fields: [locationId], references: [id])
+  components       Component[]
+  componentBatches ComponentBatch[]
+
+  @@unique([locationId, name])
+}
+
 /// A specific component type and value, e.g. "Ceramic capacitor 100nF 0402".
 /// The manufacturer is NOT here — it belongs to the batch, so the same part can
 /// be stocked from several manufacturers without duplicating the component.
@@ -163,15 +211,18 @@ model Component {
   attributes   Json     @default("{}")
   /// Ready-to-use place in the ASSEMBLY HALL: rack > location > bin. A bin
   /// holds one active component; a partial unique index enforces it.
-  rack         String?
-  location     String?
-  bin          String?
+  rackId       String?
+  locationId   String?
+  binId        String?
   reorderLevel Int      @default(0)
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   category         Category                @relation(fields: [categoryId], references: [id])
+  rack     Rack?     @relation(fields: [rackId], references: [id], onDelete: Restrict)
+  location Location? @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  bin      Bin?      @relation(fields: [binId], references: [id], onDelete: Restrict)
   bomItems         BomItem[]
   batchBomItems    ProductionBomItem[]
   componentBatches ComponentBatch[]
@@ -259,9 +310,9 @@ model ComponentBatch {
   unitCost       Decimal?  @db.Decimal(14, 4)
   currency       String?   @db.VarChar(3)
   /// Where it sits in the STORE: rack > location > bin.
-  rack           String?
-  location       String?
-  bin            String?
+  rackId         String?
+  locationId     String?
+  binId          String?
   note           String?
   createdById    String
   createdAt      DateTime  @default(now())
@@ -270,6 +321,9 @@ model ComponentBatch {
   manufacturer Manufacturer? @relation(fields: [manufacturerId], references: [id])
   supplier     Supplier?     @relation(fields: [supplierId], references: [id])
   shipment     ReceivedShipment? @relation(fields: [shipmentId], references: [id])
+  rack     Rack?     @relation(fields: [rackId], references: [id], onDelete: Restrict)
+  location Location? @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  bin      Bin?      @relation(fields: [binId], references: [id], onDelete: Restrict)
   createdBy    User          @relation(fields: [createdById], references: [id])
 
   bags      ComponentBag[]

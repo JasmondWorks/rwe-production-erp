@@ -143,6 +143,15 @@ export {
 } from './modules/trace/dtos/index.js';
 
 export {
+  storageArea,
+  listStorageQuery,
+  rackResponse,
+  type StorageArea,
+  type ListStorageQuery,
+  type RackResponse,
+} from './modules/storage/dtos/index.js';
+
+export {
   dashboardResponse,
   type DashboardResponse,
 } from './modules/dashboard/dtos/index.js';

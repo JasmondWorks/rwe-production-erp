@@ -32,9 +32,10 @@ is the design. Older `docs/` text still describes them. `ReceivedShipment` is
 unrelated: it only groups the batches that arrived together, and the supplier
 stays on the batch so traces do not depend on it.
 
-**Locations** are rack > location > bin, columns on both tables. On a component
-they are its ready-to-use place in the assembly hall, where one bin holds one
-active component; on a batch they are its place in the store.
+**Storage** is three tables, `Rack` > `Location` > `Bin`, each rack in one area.
+A component points at its ready-to-use place in the ASSEMBLY_HALL, where one
+bin holds one active component; a batch points at its place in the STORE. The
+API takes and returns names, and `storageService.resolve` creates new ones.
 
 **Category fields.** `Category.fields` lists the extra inputs the add-component
 form shows for that category; their values live in `Component.attributes` by

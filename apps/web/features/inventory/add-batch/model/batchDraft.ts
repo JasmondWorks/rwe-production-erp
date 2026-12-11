@@ -1,4 +1,5 @@
-import { isNestedPlacement, type PlacementValues } from "@/entities/component-batch";
+import { isNestedPlacement } from "@/entities/component-batch";
+import type { PlacementValues } from "@/entities/storage";
 
 /** One component batch as typed, before the shipment is saved. */
 export interface BatchDraft extends PlacementValues {

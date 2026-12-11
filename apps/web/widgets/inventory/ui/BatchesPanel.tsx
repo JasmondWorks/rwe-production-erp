@@ -9,12 +9,12 @@ import { Plus, ScanLine } from "lucide-react";
 import {
   BatchCodeTag,
   isNestedPlacement,
-  PlacementFields,
   useAdjustComponentBatch,
   useComponentBatches,
   useMoveComponentBatch,
   type ComponentBatch,
 } from "@/entities/component-batch";
+import { PlacementFields } from "@/entities/storage";
 import { useAuth } from "@/shared/auth/AuthProvider";
 import { ROUTES } from "@/shared/config/routes";
 import { formatPlacement } from "@/shared/lib/placement";
@@ -411,7 +411,7 @@ function MoveBatchModal({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : null}
-        <PlacementFields value={placement} onChange={setPlacement} />
+        <PlacementFields area="STORE" value={placement} onChange={setPlacement} />
       </div>
     </Modal>
   );

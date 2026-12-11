@@ -50,7 +50,8 @@ async function main(): Promise<void> {
       "ProductionBatchSource", "ProductionBomItem", "ProductionBatch",
       "ComponentMovement", "ComponentBag", "ComponentBatch", "ReceivedShipment",
       "BomItem", "Component", "Category",
-      "Manufacturer", "Supplier", "Product"
+      "Manufacturer", "Supplier", "Product",
+      "Bin", "Location", "Rack"
     CASCADE
   `);
 

@@ -15,6 +15,7 @@ import {
   type CreateComponentValues,
   type MountingType,
 } from "@/entities/component";
+import { PlacementFields } from "@/entities/storage";
 import { useAuth } from "@/shared/auth/AuthProvider";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
@@ -126,6 +127,10 @@ export function ComponentsPanel() {
 
   // The picked category decides which extra inputs the form shows.
   const formCategoryId = useWatch({ control: form.control, name: "categoryId" });
+  const [rack, location, bin] = useWatch({
+    control: form.control,
+    name: ["rack", "location", "bin"],
+  });
   const categoryFields = fieldsOf(formCategoryId);
 
   const onSubmit = async (values: CreateComponentValues) => {
@@ -466,26 +471,21 @@ export function ComponentsPanel() {
               <H3>Location in the assembly hall</H3>
               <Muted>Where it sits ready to use. One component per bin.</Muted>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <InputGroup
-                label="Rack"
-                placeholder="R1"
-                error={form.formState.errors.rack?.message}
-                {...form.register("rack")}
-              />
-              <InputGroup
-                label="Location"
-                placeholder="A"
-                error={form.formState.errors.location?.message}
-                {...form.register("location")}
-              />
-              <InputGroup
-                label="Bin"
-                placeholder="01"
-                error={form.formState.errors.bin?.message}
-                {...form.register("bin")}
-              />
-            </div>
+            <PlacementFields
+              area="ASSEMBLY_HALL"
+              value={{ rack: rack ?? "", location: location ?? "", bin: bin ?? "" }}
+              onChange={(next) => {
+                form.setValue("rack", next.rack);
+                form.setValue("location", next.location);
+                form.setValue("bin", next.bin);
+                form.clearErrors(["rack", "location", "bin"]);
+              }}
+              error={
+                form.formState.errors.rack?.message ??
+                form.formState.errors.location?.message ??
+                form.formState.errors.bin?.message
+              }
+            />
           </section>
 
           <InputGroup
