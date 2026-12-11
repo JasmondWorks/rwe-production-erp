@@ -1,7 +1,6 @@
 import { Prisma } from '@prisma/client';
 
 import { prisma, type Db } from '../../shared/db/prisma.js';
-import type { Placement } from '../../shared/utils/placement.js';
 
 /** A batch joined with the names a screen or label needs. */
 export interface BatchRow {
@@ -38,7 +37,7 @@ const SELECT_BATCH = Prisma.sql`
     b."manufacturerId", m."name" AS "manufacturerName",
     b."supplierId", s."name" AS "supplierName",
     b."qtyReceived", b."qtyRemaining", b."lotRef",
-    b."rack", b."location", b."bin", sh."code" AS "shipmentCode",
+    rk."name" AS "rack", lo."name" AS "location", bn."name" AS "bin", sh."code" AS "shipmentCode",
     ARRAY(
       SELECT g."qty" FROM "ComponentBag" g
       WHERE g."componentBatchId" = b."id" ORDER BY g."sequence"
@@ -49,6 +48,9 @@ const SELECT_BATCH = Prisma.sql`
   LEFT JOIN "Manufacturer" m ON m."id" = b."manufacturerId"
   LEFT JOIN "Supplier" s ON s."id" = b."supplierId"
   LEFT JOIN "ReceivedShipment" sh ON sh."id" = b."shipmentId"
+  LEFT JOIN "Rack" rk ON rk."id" = b."rackId"
+  LEFT JOIN "Location" lo ON lo."id" = b."locationId"
+  LEFT JOIN "Bin" bn ON bn."id" = b."binId"
 `;
 
 export const componentBatchesRepository = {
@@ -78,7 +80,7 @@ export const componentBatchesRepository = {
       ${SELECT_BATCH} WHERE b."shipmentId" = ${shipmentId} ORDER BY b."code"
     `,
 
-  setPlacement: (id: string, placement: Placement, db: Db = prisma) =>
+  setPlacement: (id: string, placement: Prisma.ComponentBatchUncheckedUpdateInput, db: Db = prisma) =>
     db.componentBatch.update({ where: { id }, data: placement, select: { id: true } }),
 
   async listRows(

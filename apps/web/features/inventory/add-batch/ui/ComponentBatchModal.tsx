@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import type { Component } from "@/entities/component";
-import { PlacementFields } from "@/entities/component-batch";
+import { PlacementFields } from "@/entities/storage";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import { InputGroup } from "@/shared/ui/input-group";
@@ -26,6 +26,7 @@ export function ComponentBatchModal({
   isEditing,
   components,
   isLoadingComponents,
+  componentsError,
   manufacturerOptions,
   onSave,
   onClose,
@@ -34,6 +35,7 @@ export function ComponentBatchModal({
   isEditing: boolean;
   components: Component[];
   isLoadingComponents: boolean;
+  componentsError: string | null;
   manufacturerOptions: InputOption[];
   onSave: (draft: BatchDraft) => void;
   onClose: () => void;
@@ -89,6 +91,7 @@ export function ComponentBatchModal({
             }))}
             value={draft.componentId}
             onValueChange={(componentId) => change({ componentId })}
+            error={componentsError ?? undefined}
             helpText="Not listed? Add it on the Components tab first."
           />
           <PartyField
@@ -171,7 +174,7 @@ export function ComponentBatchModal({
 
         <section className="flex flex-col gap-3">
           <H3>Location in the store</H3>
-          <PlacementFields value={draft} onChange={({ rack, location, bin }) => change({ rack, location, bin })} />
+          <PlacementFields area="STORE" value={draft} onChange={change} />
         </section>
 
         <InputGroup

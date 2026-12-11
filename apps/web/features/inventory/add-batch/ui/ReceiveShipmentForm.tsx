@@ -270,6 +270,7 @@ export function ReceiveShipmentForm() {
           isEditing={drafts.some((row) => row.key === open.key)}
           components={components.items}
           isLoadingComponents={components.isLoading}
+          componentsError={components.error}
           manufacturerOptions={manufacturerOptions}
           onSave={saveDraft}
           onClose={() => setOpen(null)}

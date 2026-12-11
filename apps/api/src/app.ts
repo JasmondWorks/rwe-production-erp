@@ -22,6 +22,7 @@ import { healthRoutes } from './modules/health/health.routes.js';
 import { manufacturersRoutes } from './modules/manufacturers/manufacturers.routes.js';
 import { productionRoutes } from './modules/production/production.routes.js';
 import { productsRoutes } from './modules/products/products.routes.js';
+import { storageRoutes } from './modules/storage/storage.routes.js';
 import { suppliersRoutes } from './modules/suppliers/suppliers.routes.js';
 import { traceRoutes } from './modules/trace/trace.routes.js';
 import { usersRoutes } from './modules/users/users.routes.js';
@@ -81,6 +82,7 @@ export function createApp(): Express {
 
   // M2 inbound inventory
   app.use('/api/v1/component-batches', componentBatchesRoutes);
+  app.use('/api/v1/storage', storageRoutes);
 
   // M3 production
   app.use('/api/v1/production', productionRoutes);

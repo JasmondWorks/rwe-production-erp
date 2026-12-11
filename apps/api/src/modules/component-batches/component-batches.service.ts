@@ -4,9 +4,9 @@ import { withSerializableTx } from '../../shared/db/transaction.js';
 import { ConflictError, NotFoundError } from '../../shared/errors/index.js';
 import { pageMeta, type PageMeta } from '../../shared/http/respond.js';
 import { CODE_PREFIX, issueCode, issueCodes } from '../../shared/utils/codes.js';
-import { toPlacement } from '../../shared/utils/placement.js';
 import { componentsService } from '../components/components.service.js';
 import { manufacturersService } from '../manufacturers/manufacturers.service.js';
+import { storageService } from '../storage/storage.service.js';
 import { suppliersService } from '../suppliers/suppliers.service.js';
 import type { AuthUser } from '../../types/express.js';
 
@@ -150,7 +150,7 @@ export const componentBatchesService = {
             arrivalDate,
             unitCost: entry.unitCost ?? null,
             currency: entry.currency ?? null,
-            ...toPlacement(entry),
+            ...(await storageService.resolve('STORE', entry, tx)),
             note: entry.note ?? null,
             createdById: user.id,
             bags: {
@@ -185,7 +185,10 @@ export const componentBatchesService = {
     if (!(await componentBatchesRepository.findById(id))) {
       throw new NotFoundError('NOT_FOUND', 'No such component batch');
     }
-    await componentBatchesRepository.setPlacement(id, toPlacement(patch));
+    await componentBatchesRepository.setPlacement(
+      id,
+      await storageService.resolve('STORE', patch),
+    );
     return this.getById(id);
   },
 
@@ -251,9 +254,9 @@ export const componentBatchesService = {
           qtyReceived: input.qty,
           qtyRemaining: input.qty,
           lotRef: existing.lotRef,
-          rack: existing.rack,
-          location: existing.location,
-          bin: existing.bin,
+          rackId: existing.rackId,
+          locationId: existing.locationId,
+          binId: existing.binId,
           bags: { create: [{ sequence: 1, qty: input.qty }] },
           arrivalDate: new Date(),
           note: `Adjustment from ${existing.code}: ${input.reason}${

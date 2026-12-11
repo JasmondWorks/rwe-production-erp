@@ -2,8 +2,9 @@ import type { Prisma } from '@prisma/client';
 
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors/index.js';
 import { pageMeta, type PageMeta } from '../../shared/http/respond.js';
-import { mentionsPlacement, toPlacement, type Placement } from '../../shared/utils/placement.js';
+import { mentionsPlacement } from '../../shared/utils/placement.js';
 import { categoriesService } from '../categories/categories.service.js';
+import { storageService } from '../storage/storage.service.js';
 
 import { checkAttributes } from './attributes.js';
 import { componentsRepository, type ComponentRow } from './components.repository.js';
@@ -52,16 +53,12 @@ function validAttributes(
 }
 
 /** A bin identifies one component, so a second one cannot be put in it. */
-async function assertBinFree(placement: Placement, exceptId?: string): Promise<void> {
-  const { rack, location, bin } = placement;
-  if (bin === null) return;
+async function assertBinFree(binId: string | null, exceptId?: string): Promise<void> {
+  if (binId === null) return;
 
-  const holder = await componentsRepository.findActiveInBin({ rack, location, bin }, exceptId);
+  const holder = await componentsRepository.findActiveInBin(binId, exceptId);
   if (holder) {
-    throw new ConflictError(
-      'BIN_OCCUPIED',
-      `Bin ${rack} > ${location} > ${bin} already holds ${holder.sku}`,
-    );
+    throw new ConflictError('BIN_OCCUPIED', `Bin already holds ${holder.sku}`);
   }
 }
 
@@ -99,8 +96,6 @@ export const componentsService = {
     // repository.
     const category = await categoriesService.assertUsable(input.categoryId);
     const attributes = validAttributes(category.fields, input.attributes ?? {});
-    const placement = toPlacement(input);
-    await assertBinFree(placement);
 
     const isTaken = async (sku: string) =>
       (await componentsRepository.findBySku(sku)) !== null;
@@ -120,9 +115,12 @@ export const componentsService = {
       throw new ConflictError('DUPLICATE_SKU', 'That SKU is already in use');
     }
 
+    const placement = await storageService.resolve('ASSEMBLY_HALL', input);
+    await assertBinFree(placement.binId);
+
     const created = await componentsRepository.insert({
       sku,
-      category: { connect: { id: input.categoryId } },
+      categoryId: input.categoryId,
       name: input.name,
       value: input.value ?? null,
       packageType: input.packageType ?? null,
@@ -155,10 +153,12 @@ export const componentsService = {
       attributes = validAttributes(fields, patch.attributes ?? {});
     }
 
-    const placement = mentionsPlacement(patch) ? toPlacement(patch) : undefined;
+    const placement = mentionsPlacement(patch)
+      ? await storageService.resolve('ASSEMBLY_HALL', patch)
+      : undefined;
     const isActive = patch.isActive ?? existing.isActive;
     if (isActive && (placement || !existing.isActive)) {
-      await assertBinFree(placement ?? existing, id);
+      await assertBinFree((placement ?? existing).binId, id);
     }
 
     /**
@@ -182,9 +182,7 @@ export const componentsService = {
 
     await componentsRepository.update(id, {
       // SKU is deliberately absent — immutable after creation (FR-MD-03).
-      ...(patch.categoryId === undefined
-        ? {}
-        : { category: { connect: { id: patch.categoryId } } }),
+      ...(patch.categoryId === undefined ? {} : { categoryId: patch.categoryId }),
       ...(patch.name === undefined ? {} : { name: patch.name }),
       ...(patch.value === undefined ? {} : { value: patch.value }),
       ...(patch.packageType === undefined ? {} : { packageType: patch.packageType }),
