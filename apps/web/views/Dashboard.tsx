@@ -54,7 +54,7 @@ export default function Dashboard() {
               <Button variant="secondary" size="sm" asChild>
                 <Link href={`${ROUTES.INVENTORY}/new`}>
                   <Plus />
-                  Log bag
+                  Receive shipment
                 </Link>
               </Button>
             ) : null}
@@ -200,7 +200,7 @@ export default function Dashboard() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span className="text-caption font-medium text-text-2">Recent arrivals</span>
-                  <p className="text-[12px] text-text-3">Latest logged bags</p>
+                  <p className="text-[12px] text-text-3">Latest logged batches</p>
                 </div>
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-tint text-accent">
                   <Boxes className="size-4" aria-hidden />
@@ -214,7 +214,7 @@ export default function Dashboard() {
                   href={ROUTES.INVENTORY}
                   className="text-caption font-medium text-text-3 transition-colors hover:text-accent"
                 >
-                  All bags
+                  All batches
                 </Link>
               </div>
             </Card>
@@ -310,12 +310,12 @@ export default function Dashboard() {
                   href={ROUTES.INVENTORY}
                   className="text-caption font-medium text-accent underline-offset-4 hover:underline"
                 >
-                  All bags
+                  All batches
                 </Link>
               </div>
               {summary.recentIntake.length === 0 ? (
                 <div className="px-5 py-8 text-center">
-                  <Muted>No component bags logged yet.</Muted>
+                  <Muted>No component batches logged yet.</Muted>
                 </div>
               ) : (
                 <div className="divide-y divide-card-line">

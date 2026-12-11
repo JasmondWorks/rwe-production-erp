@@ -1,5 +1,6 @@
 export {
-  createComponentBatchBody as createComponentBatchSchema,
+  receiveShipmentBody as receiveShipmentSchema,
+  isNestedPlacement,
   listComponentBatchesQuery,
   adjustBatchBody as adjustBatchSchema,
   adjustmentReason,
@@ -7,7 +8,9 @@ export {
 } from "@erp/contracts";
 
 export type {
-  CreateComponentBatchBody as CreateComponentBatchValues,
+  ReceiveShipmentBody as ReceiveShipmentValues,
+  ReceivedShipmentResponse as ReceivedShipment,
+  UpdateComponentBatchBody as UpdateComponentBatchValues,
   ListComponentBatchesQuery,
   AdjustBatchBody as AdjustBatchValues,
   ComponentBatchResponse as ComponentBatch,

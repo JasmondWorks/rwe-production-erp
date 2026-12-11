@@ -4,40 +4,70 @@ import {
   boolQuery,
   dt,
   id,
+  isNestedPlacement,
+  nonEmptyObject,
   notFuture,
   optionalText,
   pageQuery,
   partyRef,
+  placementFields,
+  placementResponse,
+  placementRule,
   qty,
   sortDir,
 } from '../../../shared/schemas.js';
 
+/** Bags in one batch, and the most one batch may total. */
+const MAX_BAGS = 200;
+const MAX_BATCH_QTY = 1_000_000_000;
+
 /**
- * Logging ONE physical bag into inventory — the whole intake flow.
- *
- * Manufacturer and supplier take a partyRef rather than an id, so a name that
- * is not in the system yet is created as part of the same request instead of
- * sending the user away to a master-data screen mid-count.
+ * One component within a received shipment: who made it, and the bags it came
+ * in. A different lot or maker of the same component is a separate batch.
  */
-export const createComponentBatchBody = z
+export const receivedBatch = z
   .object({
     componentId: id,
-    /** Who MADE it. Often unknown — a brokered bag may carry no maker's mark. */
-    manufacturer: partyRef.optional(),
-    /** Who sold it to us. Unknown for an opening balance or a free sample. */
-    supplier: partyRef.optional(),
-    qty,
+    /** Who MADE it. A typed name is created on the spot. */
+    manufacturer: partyRef,
     /** The manufacturer's own lot or date code, printed on the bag. */
     lotRef: optionalText(80),
+    /** The quantity in each bag; they need not match. */
+    bags: z
+      .array(qty)
+      .min(1, 'A batch needs at least one bag')
+      .max(MAX_BAGS)
+      .refine(
+        (bags) => bags.reduce((sum, bag) => sum + bag, 0) <= MAX_BATCH_QTY,
+        'That is too many units for one batch',
+      ),
+    unitCost: z.number().nonnegative().max(1_000_000).optional(),
+    currency: z.string().trim().length(3).toUpperCase().optional(),
+    /** Where it goes in the store. */
+    ...placementFields,
+    note: optionalText(500),
+  })
+  .strict()
+  .refine(isNestedPlacement, placementRule);
+
+/**
+ * Receiving one shipment — the whole intake flow.
+ *
+ * Supplier and dates belong to the shipment; each entry in `batches` becomes
+ * a component batch with its own printed code. All of it saves or none does.
+ */
+export const receiveShipmentBody = z
+  .object({
+    /** Who SOLD it to us. A typed name is created on the spot. */
+    supplier: partyRef,
     departureDate: z.coerce.date().optional(),
     /** Defaults to today when omitted. */
     arrivalDate: z.coerce
       .date()
       .refine(notFuture, 'Arrival cannot be in the future')
       .optional(),
-    unitCost: z.number().nonnegative().max(1_000_000).optional(),
-    currency: z.string().trim().length(3).toUpperCase().optional(),
     note: optionalText(500),
+    batches: z.array(receivedBatch).min(1, 'Add at least one component batch').max(50),
   })
   .strict()
   .refine(
@@ -48,11 +78,18 @@ export const createComponentBatchBody = z
     { path: ['departureDate'], message: 'Departure cannot be after arrival' },
   );
 
+/** Only where a batch sits may change after intake; the rest is history. */
+export const updateComponentBatchBody = z
+  .object(placementFields)
+  .strict()
+  .refine(nonEmptyObject, 'At least one field is required')
+  .refine(isNestedPlacement, placementRule);
+
 export const listComponentBatchesQuery = pageQuery.extend({
   componentId: id.optional(),
   manufacturerId: id.optional(),
   supplierId: id.optional(),
-  /** The production source picker only offers bags with stock left. */
+  /** The production source picker only offers batches with stock left. */
   hasStock: boolQuery.optional(),
   q: z.string().trim().max(80).optional(),
   sort: z.enum(['code', 'arrivalDate', 'qtyRemaining']).default('arrivalDate'),
@@ -74,10 +111,10 @@ export const adjustmentReason = z.enum([
 ]);
 
 /**
- * A DECREASE draws down the named bag. An INCREASE creates a NEW adjustment
- * bag with its own printed code, rather than raising qtyReceived — "received"
+ * A DECREASE draws down the named batch. An INCREASE creates a NEW adjustment
+ * batch with its own printed code, rather than raising qtyReceived — "received"
  * must keep meaning what actually arrived, and found stock is physically a
- * separate bag anyway.
+ * separate batch anyway.
  */
 export const adjustBatchBody = z
   .object({
@@ -94,7 +131,7 @@ export const adjustBatchBody = z
 
 export const componentBatchResponse = z.object({
   id,
-  /** Printed and attached to the physical bag. */
+  /** Printed on the label of every bag in the batch. */
   code: z.string(),
   component: z.object({
     id,
@@ -103,6 +140,7 @@ export const componentBatchResponse = z.object({
     value: z.string().nullable(),
     unit: z.string(),
   }),
+  /** Null only on batches logged while these were still optional. */
   manufacturer: z.object({ id, name: z.string() }).nullable(),
   supplier: z.object({ id, name: z.string() }).nullable(),
   qtyReceived: z.number(),
@@ -110,13 +148,27 @@ export const componentBatchResponse = z.object({
   qtyConsumed: z.number(),
   isExhausted: z.boolean(),
   lotRef: z.string().nullable(),
+  /** Where the batch sits in the store. */
+  ...placementResponse,
+  /** What arrived in each bag, in label order. Not drawn down. */
+  bags: z.array(z.number()),
+  /** Null for batches logged before shipments, and for stock found in a count. */
+  shipmentCode: z.string().nullable(),
   departureDate: dt.nullable(),
   arrivalDate: dt,
   note: z.string().nullable(),
   createdAt: dt,
 });
 
-export type CreateComponentBatchBody = z.infer<typeof createComponentBatchBody>;
+export const receivedShipmentResponse = z.object({
+  id,
+  code: z.string(),
+  batches: z.array(componentBatchResponse),
+});
+
+export type ReceiveShipmentBody = z.infer<typeof receiveShipmentBody>;
+export type UpdateComponentBatchBody = z.infer<typeof updateComponentBatchBody>;
+export type ReceivedShipmentResponse = z.infer<typeof receivedShipmentResponse>;
 export type ListComponentBatchesQuery = z.infer<typeof listComponentBatchesQuery>;
 export type AdjustBatchBody = z.infer<typeof adjustBatchBody>;
 export type ComponentBatchResponse = z.infer<typeof componentBatchResponse>;

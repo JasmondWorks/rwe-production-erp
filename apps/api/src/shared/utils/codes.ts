@@ -5,12 +5,13 @@ import { sequenceSuffix } from '../production/allocation.js';
 /**
  * Human-recognisable code prefixes.
  *
- * `CB` codes are PRINTED AND PHYSICALLY ATTACHED to a bag, so they must be
+ * `CB` codes are PRINTED AND PHYSICALLY ATTACHED to bags, so they must be
  * short, unambiguous and obvious at a glance on a shelf. The others follow the
  * same shape for consistency.
  */
 export const CODE_PREFIX = {
   COMPONENT_BATCH: 'CB',
+  RECEIVED_SHIPMENT: 'RS',
   PRODUCTION_BATCH: 'PB',
 } as const;
 

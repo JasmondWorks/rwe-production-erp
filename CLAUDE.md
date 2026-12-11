@@ -10,24 +10,36 @@ deliberately narrowed since they were written (see "Scope" below).
 
 Everything here exists to serve exactly two things:
 
-1. **Add to inventory.** One physical bag, carton or reel at a time, logged
-   with the component, manufacturer, supplier, quantity and dates. Saving mints
-   a printed code (`CB-2026-0042`) that is attached to the bag and is the only
-   identity it ever has.
-2. **Run a production batch.** Pick a product, then pick the exact bags each
+1. **Add to inventory.** One received shipment at a time: supplier and dates,
+   then any number of component batches. A component batch is one component
+   from one manufacturer and lot, in one or more bags of possibly different
+   quantities. Each batch gets a printed code (`CB-2026-0042`), shown on every
+   one of its bags' labels; the shipment gets `RS-2026-0007`. Manufacturer and
+   supplier are required.
+2. **Run a production batch.** Pick a product, then pick the exact batch each
    BOM line draws from. Close out a sub-batch to mint ONE id (`PB-2026-0007-A`)
-   shared by every unit in it, with an immutable snapshot of which bag fed
-   which component.
+   shared by every unit in it, with an immutable snapshot of which batch
+   fed which component.
 
 Around those sit the master-data screens they depend on — categories,
 components, manufacturers, suppliers, products with their BOM — plus stock,
 trace and a dashboard carrying **only** intake, low-stock, active-run and
 finished-output figures.
 
-**Deliberately removed, not missing:** shipments, shipment lines, distributors,
-and the `Delivery` wrapper that used to group several bags. The supplier now
-lives directly on the bag. Do not reintroduce any of them to "complete" a
-pattern — their absence is the design. Older `docs/` text still describes them.
+**Deliberately removed, not missing:** outbound shipments, shipment lines and
+distributors. Do not reintroduce them to "complete" a pattern — their absence
+is the design. Older `docs/` text still describes them. `ReceivedShipment` is
+unrelated: it only groups the batches that arrived together, and the supplier
+stays on the batch so traces do not depend on it.
+
+**Locations** are rack > location > bin, columns on both tables. On a component
+they are its ready-to-use place in the assembly hall, where one bin holds one
+active component; on a batch they are its place in the store.
+
+**Category fields.** `Category.fields` lists the extra inputs the add-component
+form shows for that category; their values live in `Component.attributes` by
+field key, which never changes once created. SKUs are generated from category,
+value and package (`components/sku.ts`).
 
 ## Layout
 
@@ -337,7 +349,7 @@ single commit.
 ## Select-or-create parties
 
 Intake accepts a manufacturer or supplier as **either** a picked id **or** a
-typed name, because someone logging a bag with it in their hand must not be
+typed name, because someone logging a shipment in front of them must not be
 sent to a master-data screen mid-count. The contract is `partyRef` — a union of
 `{ id }` and `{ name }` — resolved by `manufacturersService.resolveRef` /
 `suppliersService.resolveRef` inside the intake transaction.
@@ -348,7 +360,7 @@ ask to create a second one.
 
 On the web side this is `type="combobox"` on the polymorphic `Input`. Its value
 channel is ambiguous by design: an option's value when picked, raw text when
-typed. `features/inventory/add-batch/model/usePartyField.ts` is the single place
+typed. `features/inventory/add-batch/model/partyRef.ts` is the single place
 that resolves which, by looking the value up in the options it was given.
 
 ## Not yet built

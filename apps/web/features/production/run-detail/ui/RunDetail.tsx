@@ -103,8 +103,8 @@ export function RunDetail({ runId, canAct }: { runId: string; canAct: boolean })
           </AlertTitle>
           <AlertDescription>
             <P>
-              Log the units produced so far, then swap in a fresh bag. Closing out
-              first is what keeps each sub-batch tied to exactly the bags that fed
+              Log the units produced so far, then swap in a fresh batch. Closing out
+              first is what keeps each sub-batch tied to exactly the batches that fed
               it.
             </P>
           </AlertDescription>
@@ -125,7 +125,7 @@ export function RunDetail({ runId, canAct }: { runId: string; canAct: boolean })
           </span>
         </Card>
         <Card className="gap-1">
-          <Muted>These bags can still make</Muted>
+          <Muted>These batches can still make</Muted>
           <span className="numeric text-h3 text-text-1">
             {run.maxUnitsNow ?? 0}
           </span>
@@ -136,7 +136,7 @@ export function RunDetail({ runId, canAct }: { runId: string; canAct: boolean })
         <div className="flex flex-col gap-1">
           <H3>Feeding this run</H3>
           <Muted>
-            The run draws from exactly these bags. Nothing is auto-allocated.
+            The run draws from exactly these batches. Nothing is auto-allocated.
           </Muted>
         </div>
         <div className="flex flex-col gap-2">
@@ -179,7 +179,7 @@ export function RunDetail({ runId, canAct }: { runId: string; canAct: boolean })
         <H3>Logged sub-batches</H3>
         <Muted>
           Each code is the identity printed on every unit in that block, tied to
-          the exact bags in force when it closed.
+          the exact batches in force when it closed.
         </Muted>
 
         {run.subBatches.length === 0 ? (

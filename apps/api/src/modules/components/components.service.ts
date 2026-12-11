@@ -1,8 +1,13 @@
-import { ConflictError, NotFoundError } from '../../shared/errors/index.js';
+import type { Prisma } from '@prisma/client';
+
+import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors/index.js';
 import { pageMeta, type PageMeta } from '../../shared/http/respond.js';
+import { mentionsPlacement, toPlacement, type Placement } from '../../shared/utils/placement.js';
 import { categoriesService } from '../categories/categories.service.js';
 
+import { checkAttributes } from './attributes.js';
 import { componentsRepository, type ComponentRow } from './components.repository.js';
+import { buildSku, firstFreeSku } from './sku.js';
 import type {
   ComponentResponse,
   CreateComponentBody,
@@ -18,6 +23,11 @@ function toComponentResponse(row: ComponentRow): ComponentResponse {
     name: row.name,
     value: row.value,
     packageType: row.packageType,
+    mountingType: row.mountingType,
+    attributes: row.attributes as Record<string, string>,
+    rack: row.rack,
+    location: row.location,
+    bin: row.bin,
     mpn: row.mpn,
     description: row.description,
     unit: row.unit,
@@ -29,6 +39,30 @@ function toComponentResponse(row: ComponentRow): ComponentResponse {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+/** The values to store, or a 400 naming each field that is wrong. */
+function validAttributes(
+  fields: Parameters<typeof checkAttributes>[0],
+  input: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const { values, problems } = checkAttributes(fields, input);
+  if (problems[0]) throw new ValidationError(problems, problems[0].message);
+  return values;
+}
+
+/** A bin identifies one component, so a second one cannot be put in it. */
+async function assertBinFree(placement: Placement, exceptId?: string): Promise<void> {
+  const { rack, location, bin } = placement;
+  if (bin === null) return;
+
+  const holder = await componentsRepository.findActiveInBin({ rack, location, bin }, exceptId);
+  if (holder) {
+    throw new ConflictError(
+      'BIN_OCCUPIED',
+      `Bin ${rack} > ${location} > ${bin} already holds ${holder.sku}`,
+    );
+  }
 }
 
 export const componentsService = {
@@ -63,18 +97,38 @@ export const componentsService = {
   async create(input: CreateComponentBody): Promise<ComponentResponse> {
     // Cross-module reads go service to service, never into another module's
     // repository.
-    await categoriesService.assertUsable(input.categoryId);
+    const category = await categoriesService.assertUsable(input.categoryId);
+    const attributes = validAttributes(category.fields, input.attributes ?? {});
+    const placement = toPlacement(input);
+    await assertBinFree(placement);
 
-    if (await componentsRepository.findBySku(input.sku)) {
+    const isTaken = async (sku: string) =>
+      (await componentsRepository.findBySku(sku)) !== null;
+    const sku =
+      input.sku ??
+      (await firstFreeSku(
+        buildSku({
+          category: category.name,
+          name: input.name,
+          value: input.value,
+          packageType: input.packageType,
+        }),
+        isTaken,
+      ));
+
+    if (input.sku !== undefined && (await isTaken(sku))) {
       throw new ConflictError('DUPLICATE_SKU', 'That SKU is already in use');
     }
 
     const created = await componentsRepository.insert({
-      sku: input.sku,
+      sku,
       category: { connect: { id: input.categoryId } },
       name: input.name,
       value: input.value ?? null,
       packageType: input.packageType ?? null,
+      mountingType: input.mountingType ?? null,
+      attributes,
+      ...placement,
       mpn: input.mpn ?? null,
       description: input.description ?? null,
       unit: input.unit,
@@ -89,8 +143,22 @@ export const componentsService = {
     const existing = await componentsRepository.findById(id);
     if (!existing) throw new NotFoundError('NOT_FOUND', 'No such component');
 
-    if (patch.categoryId !== undefined && patch.categoryId !== existing.categoryId) {
-      await categoriesService.assertUsable(patch.categoryId);
+    // A category change invalidates the old category's values, so they are
+    // re-checked against the new one even when the patch sends none.
+    const isMoving = patch.categoryId !== undefined && patch.categoryId !== existing.categoryId;
+    let attributes: Record<string, string> | undefined;
+    if (isMoving || patch.attributes !== undefined) {
+      const categoryId = patch.categoryId ?? existing.categoryId;
+      const { fields } = isMoving
+        ? await categoriesService.assertUsable(categoryId)
+        : await categoriesService.getFields(categoryId);
+      attributes = validAttributes(fields, patch.attributes ?? {});
+    }
+
+    const placement = mentionsPlacement(patch) ? toPlacement(patch) : undefined;
+    const isActive = patch.isActive ?? existing.isActive;
+    if (isActive && (placement || !existing.isActive)) {
+      await assertBinFree(placement ?? existing, id);
     }
 
     /**
@@ -120,6 +188,9 @@ export const componentsService = {
       ...(patch.name === undefined ? {} : { name: patch.name }),
       ...(patch.value === undefined ? {} : { value: patch.value }),
       ...(patch.packageType === undefined ? {} : { packageType: patch.packageType }),
+      ...(patch.mountingType === undefined ? {} : { mountingType: patch.mountingType }),
+      ...(attributes === undefined ? {} : { attributes: attributes as Prisma.InputJsonValue }),
+      ...placement,
       ...(patch.mpn === undefined ? {} : { mpn: patch.mpn }),
       ...(patch.description === undefined ? {} : { description: patch.description }),
       ...(patch.unit === undefined ? {} : { unit: patch.unit }),

@@ -1,12 +1,12 @@
-import { AddBatchForm } from "@/features/inventory/add-batch";
+import { ReceiveShipmentForm } from "@/features/inventory/add-batch";
 import { ROUTES } from "@/shared/config/routes";
 import { PageHeader } from "@/shared/ui/page-header";
 
 /**
- * Add to inventory — one bag, one printed code.
+ * Add to inventory: one shipment, holding any number of component batches.
  *
- * Components are tracked in bags, not units, so this is the only way stock
- * enters the system and the code it mints is what every later step refers to.
+ * This is the only way stock enters the system, and the code each batch gets
+ * is what every later step refers to.
  */
 export default function AddToInventory() {
   return (
@@ -15,10 +15,10 @@ export default function AddToInventory() {
         backHref={ROUTES.INVENTORY}
         backLabel="Inventory"
         title="Add to inventory"
-        description="One bag, carton or reel at a time. Saving mints the code that goes on the label and follows it into production."
+        description="Log everything that arrived in one shipment. Each component becomes a batch with its own printed code, which follows it into production."
       />
 
-      <AddBatchForm />
+      <ReceiveShipmentForm />
     </section>
   );
 }

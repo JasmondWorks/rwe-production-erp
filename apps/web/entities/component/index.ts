@@ -5,4 +5,5 @@ export type {
   Component,
   CreateComponentValues,
   UpdateComponentValues,
+  MountingType,
 } from "./model/component.schema";

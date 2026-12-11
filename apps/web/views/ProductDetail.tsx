@@ -89,13 +89,13 @@ export default function ProductDetail({
 
       <Card className="gap-1.5 border-l-4 border-l-accent p-5">
         <span className="text-caption font-medium text-text-2">
-          Buildable from total stock across every bag (advisory only)
+          Buildable from total stock across every batch (advisory only)
         </span>
         <span className="numeric text-[28px] font-bold leading-tight tracking-tight text-text-1">
           {product.buildableUnits ?? "—"}
         </span>
         <Muted>
-          A production run draws from one chosen bag per component, so the number
+          A production run draws from one chosen batch per component, so the number
           a run can actually reach may be lower.
         </Muted>
       </Card>

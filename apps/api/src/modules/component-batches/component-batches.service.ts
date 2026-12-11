@@ -1,7 +1,11 @@
+import type { Prisma } from '@prisma/client';
+
 import { withSerializableTx } from '../../shared/db/transaction.js';
 import { ConflictError, NotFoundError } from '../../shared/errors/index.js';
 import { pageMeta, type PageMeta } from '../../shared/http/respond.js';
-import { CODE_PREFIX, issueCode } from '../../shared/utils/codes.js';
+import { CODE_PREFIX, issueCode, issueCodes } from '../../shared/utils/codes.js';
+import { toPlacement } from '../../shared/utils/placement.js';
+import { componentsService } from '../components/components.service.js';
 import { manufacturersService } from '../manufacturers/manufacturers.service.js';
 import { suppliersService } from '../suppliers/suppliers.service.js';
 import type { AuthUser } from '../../types/express.js';
@@ -13,8 +17,10 @@ import {
 import type {
   AdjustBatchBody,
   ComponentBatchResponse,
-  CreateComponentBatchBody,
   ListComponentBatchesQuery,
+  ReceivedShipmentResponse,
+  ReceiveShipmentBody,
+  UpdateComponentBatchBody,
 } from '@erp/contracts/modules/component-batches/dtos/index';
 
 function toBatchResponse(row: BatchRow): ComponentBatchResponse {
@@ -41,6 +47,11 @@ function toBatchResponse(row: BatchRow): ComponentBatchResponse {
     qtyConsumed: componentBatchesRepository.consumedFor(row),
     isExhausted: row.qtyRemaining === 0,
     lotRef: row.lotRef,
+    rack: row.rack,
+    location: row.location,
+    bin: row.bin,
+    bags: row.bags,
+    shipmentCode: row.shipmentCode,
     departureDate: row.departureDate?.toISOString() ?? null,
     arrivalDate: row.arrivalDate.toISOString(),
     note: row.note,
@@ -78,7 +89,7 @@ export const componentBatchesService = {
     return toBatchResponse(row);
   },
 
-  /** Looks a bag up by the code printed on its label. */
+  /** Looks a batch up by the code printed on its label. */
   async getByCode(code: string): Promise<ComponentBatchResponse> {
     const row = await componentBatchesRepository.findRowByCode(code);
     if (!row) throw new NotFoundError('NOT_FOUND', `No component batch with code ${code}`);
@@ -86,74 +97,104 @@ export const componentBatchesService = {
   },
 
   /**
-   * Logs ONE physical bag into inventory — the whole intake flow.
+   * Receives one shipment into inventory — the whole intake flow.
    *
-   * Manufacturer and supplier are resolved from a pick OR a typed name inside
-   * the same transaction, so a bag never lands referencing a party that failed
-   * to be created. The minted code is what gets printed and taped to the bag,
-   * which is why it is returned rather than just the id.
+   * Every batch, bag and ledger row lands in one transaction, so a shipment
+   * is never half logged. Supplier and manufacturers resolve from a pick OR a
+   * typed name inside it, for the same reason. The batches come back with
+   * their minted codes because those are what get printed.
    */
-  async create(
-    input: CreateComponentBatchBody,
+  async receive(
+    input: ReceiveShipmentBody,
     user: AuthUser,
-  ): Promise<ComponentBatchResponse> {
+  ): Promise<ReceivedShipmentResponse> {
+    await componentsService.assertAllUsable([
+      ...new Set(input.batches.map((batch) => batch.componentId)),
+    ]);
+
     const arrivalDate = input.arrivalDate ?? new Date();
     const departureDate = input.departureDate ?? null;
 
-    const batchId = await withSerializableTx(async (tx) => {
-      const manufacturerId = input.manufacturer
-        ? await manufacturersService.resolveRef(input.manufacturer, tx)
-        : null;
-      const supplierId = input.supplier
-        ? await suppliersService.resolveRef(input.supplier, tx)
-        : null;
+    const shipment = await withSerializableTx(async (tx) => {
+      const supplierId = await suppliersService.resolveRef(input.supplier, tx);
 
-      const code = await issueCode(tx, CODE_PREFIX.COMPONENT_BATCH);
-
-      const created = await tx.componentBatch.create({
+      const created = await tx.receivedShipment.create({
         data: {
-          code,
-          componentId: input.componentId,
-          manufacturerId,
+          code: await issueCode(tx, CODE_PREFIX.RECEIVED_SHIPMENT),
           supplierId,
-          qtyReceived: input.qty,
-          qtyRemaining: input.qty,
-          lotRef: input.lotRef ?? null,
           departureDate,
           arrivalDate,
-          unitCost: input.unitCost ?? null,
-          currency: input.currency ?? null,
           note: input.note ?? null,
           createdById: user.id,
         },
-        select: { id: true, componentId: true },
+        select: { id: true, code: true },
       });
 
-      await componentBatchesRepository.insertMovements(
-        [
-          {
-            componentId: created.componentId,
-            componentBatchId: created.id,
-            qty: input.qty,
-            type: 'RECEIPT' as const,
-            createdById: user.id,
-          },
-        ],
-        tx,
-      );
+      const codes = await issueCodes(tx, CODE_PREFIX.COMPONENT_BATCH, input.batches.length);
+      const receipts: Prisma.ComponentMovementCreateManyInput[] = [];
 
-      return created.id;
+      for (const [index, entry] of input.batches.entries()) {
+        const qty = entry.bags.reduce((sum, bag) => sum + bag, 0);
+
+        const batch = await tx.componentBatch.create({
+          data: {
+            code: codes[index]!,
+            componentId: entry.componentId,
+            manufacturerId: await manufacturersService.resolveRef(entry.manufacturer, tx),
+            supplierId,
+            shipmentId: created.id,
+            qtyReceived: qty,
+            qtyRemaining: qty,
+            lotRef: entry.lotRef ?? null,
+            departureDate,
+            arrivalDate,
+            unitCost: entry.unitCost ?? null,
+            currency: entry.currency ?? null,
+            ...toPlacement(entry),
+            note: entry.note ?? null,
+            createdById: user.id,
+            bags: {
+              create: entry.bags.map((bag, at) => ({ sequence: at + 1, qty: bag })),
+            },
+          },
+          select: { id: true },
+        });
+
+        receipts.push({
+          componentId: entry.componentId,
+          componentBatchId: batch.id,
+          qty,
+          type: 'RECEIPT',
+          createdById: user.id,
+        });
+      }
+
+      await componentBatchesRepository.insertMovements(receipts, tx);
+      return created;
     });
 
-    return this.getById(batchId);
+    const rows = await componentBatchesRepository.findRowsByShipment(shipment.id);
+    return { ...shipment, batches: rows.map(toBatchResponse) };
+  },
+
+  /** Moves a batch to another place in the store. Nothing else is editable. */
+  async update(
+    id: string,
+    patch: UpdateComponentBatchBody,
+  ): Promise<ComponentBatchResponse> {
+    if (!(await componentBatchesRepository.findById(id))) {
+      throw new NotFoundError('NOT_FOUND', 'No such component batch');
+    }
+    await componentBatchesRepository.setPlacement(id, toPlacement(patch));
+    return this.getById(id);
   },
 
   /**
-   * Adjusts stock for one bag.
+   * Adjusts stock for one batch.
    *
-   * A DECREASE draws down the named bag. An INCREASE creates a NEW bag with its
+   * A DECREASE draws down the named batch. An INCREASE creates a NEW batch with its
    * own printed code rather than raising qtyReceived — "received" has to keep
-   * meaning what actually arrived, and found stock is a separate physical bag.
+   * meaning what actually arrived, and found stock is physically separate.
    */
   async adjust(
     batchId: string,
@@ -195,7 +236,7 @@ export const componentBatchesService = {
       return this.getById(batchId);
     }
 
-    // INCREASE: a new bag, inheriting the original's identity so the trace
+    // INCREASE: a new batch, inheriting the original's identity so the trace
     // still points at the right component and manufacturer.
     const newBatchId = await withSerializableTx(async (tx) => {
       const code = await issueCode(tx, CODE_PREFIX.COMPONENT_BATCH);
@@ -206,10 +247,14 @@ export const componentBatchesService = {
           componentId: existing.componentId,
           manufacturerId: existing.manufacturerId,
           supplierId: existing.supplierId,
-          // Deliberately no delivery: nothing arrived.
+          // Deliberately no shipment: nothing arrived.
           qtyReceived: input.qty,
           qtyRemaining: input.qty,
           lotRef: existing.lotRef,
+          rack: existing.rack,
+          location: existing.location,
+          bin: existing.bin,
+          bags: { create: [{ sequence: 1, qty: input.qty }] },
           arrivalDate: new Date(),
           note: `Adjustment from ${existing.code}: ${input.reason}${
             input.note ? ` — ${input.note}` : ''
@@ -240,7 +285,7 @@ export const componentBatchesService = {
     return this.getById(newBatchId);
   },
 
-  /** Throws unless every named bag exists and belongs to the expected component. */
+  /** Throws unless every named batch exists and belongs to the expected component. */
   async assertUsableSources(
     pairs: readonly { componentId: string; componentBatchId: string }[],
   ): Promise<void> {

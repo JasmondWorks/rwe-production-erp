@@ -1,3 +1,3 @@
 export { ComponentsPanel } from "./ui/ComponentsPanel";
-export { BagsPanel } from "./ui/BagsPanel";
+export { BatchesPanel } from "./ui/BatchesPanel";
 export { CategoriesPanel } from "./ui/CategoriesPanel";

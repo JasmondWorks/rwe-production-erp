@@ -1,26 +1,28 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { Pencil, Plus, Search } from "lucide-react";
 
-import { categoryHooks } from "@/entities/category";
+import { categoryHooks, type CategoryField } from "@/entities/category";
 import {
   componentHooks,
   createComponentSchema,
   StockBadge,
   type Component,
   type CreateComponentValues,
+  type MountingType,
 } from "@/entities/component";
 import { useAuth } from "@/shared/auth/AuthProvider";
+import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import { InputGroup } from "@/shared/ui/input-group";
 import Modal from "@/shared/ui/modal";
 import { Pagination, Table, type TableColumn } from "@/shared/ui/Table";
 import { toast } from "@/shared/ui/toast";
-import { Muted } from "@/shared/ui/typography";
+import { H3, Muted } from "@/shared/ui/typography";
 import { useMasterDataQuery } from "@/widgets/master-data";
 
 /**
@@ -31,11 +33,38 @@ import { useMasterDataQuery } from "@/widgets/master-data";
  */
 type ComponentFormValues = z.input<typeof createComponentSchema>;
 
+const MOUNTING_LABELS: Record<MountingType, string> = {
+  THROUGH_HOLE: "Through hole",
+  SMT: "SMT",
+};
+
+/** Radix reserves "" for "no selection", so clearing needs a value of its own. */
+const NOT_SET = "NOT_SET";
+
+const withNotSet = (options: { value: string; label: string }[]) => [
+  { value: NOT_SET, label: "Not set" },
+  ...options,
+];
+
+const EMPTY_FORM: ComponentFormValues = {
+  categoryId: "",
+  name: "",
+  unit: "pcs",
+  reorderLevel: 0,
+  mountingType: null,
+  attributes: {},
+  rack: "",
+  location: "",
+  bin: "",
+};
+
+const dash = <span className="text-text-3">—</span>;
+
 /**
  * The CATALOGUE half of Inventory: what a component IS, independent of how
  * many are on the shelf.
  *
- * On-hand and the low flag are derived from the bags, so this panel never
+ * On-hand and the low flag are derived from the batches, so this panel never
  * stores a quantity — it reports what the ledger says.
  */
 export function ComponentsPanel() {
@@ -67,44 +96,71 @@ export function ComponentsPanel() {
    */
   const form = useForm<ComponentFormValues, unknown, CreateComponentValues>({
     resolver: zodResolver(createComponentSchema),
-    defaultValues: { sku: "", categoryId: "", name: "", unit: "pcs", reorderLevel: 0 },
+    defaultValues: EMPTY_FORM,
   });
 
   useEffect(() => {
     form.reset(
       editing
         ? {
-            sku: editing.sku,
             categoryId: editing.category.id,
             name: editing.name,
             value: editing.value ?? undefined,
             packageType: editing.packageType ?? undefined,
+            mountingType: editing.mountingType,
+            attributes: editing.attributes,
+            rack: editing.rack ?? "",
+            location: editing.location ?? "",
+            bin: editing.bin ?? "",
             mpn: editing.mpn ?? undefined,
             description: editing.description ?? undefined,
             unit: editing.unit,
             reorderLevel: editing.reorderLevel,
           }
-        : { sku: "", categoryId: "", name: "", unit: "pcs", reorderLevel: 0 },
+        : EMPTY_FORM,
     );
   }, [editing, form]);
 
+  const fieldsOf = (id: string): CategoryField[] =>
+    categories.items.find((category) => category.id === id)?.fields ?? [];
+
+  // The picked category decides which extra inputs the form shows.
+  const formCategoryId = useWatch({ control: form.control, name: "categoryId" });
+  const categoryFields = fieldsOf(formCategoryId);
+
   const onSubmit = async (values: CreateComponentValues) => {
+    // The form remembers values typed under a category picked earlier; only
+    // the chosen one's fields are sent.
+    const attributes: Record<string, string> = {};
+    let isMissing = false;
+    for (const field of fieldsOf(values.categoryId)) {
+      const value = values.attributes?.[field.key];
+      if (value) attributes[field.key] = value;
+      else if (field.required) {
+        isMissing = true;
+        form.setError(`attributes.${field.key}`, { message: `${field.label} is required` });
+      }
+    }
+    if (isMissing) return;
+
+    // SKU is never typed here: generated on create, immutable after.
+    const { sku: _sku, ...body } = { ...values, attributes };
+
     try {
       if (editing) {
-        // SKU is immutable after creation, so it is never sent on update.
-        const { sku: _sku, ...patch } = values;
-        await update({ id: editing.id, ...patch });
+        await update({ id: editing.id, ...body });
         toast.success("Component updated");
       } else {
-        await create(values);
-        toast.success("Component added");
+        const created = await create(body);
+        form.reset(EMPTY_FORM);
+        toast.success(`Added as ${created.sku}`);
       }
       setIsOpen(false);
       setEditing(null);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not save";
-      if (message.toLowerCase().includes("sku")) {
-        form.setError("sku", { message });
+      if (message.startsWith("Bin ")) {
+        form.setError("bin", { message });
         return;
       }
       form.setError("root", { message });
@@ -119,20 +175,30 @@ export function ComponentsPanel() {
     },
     {
       key: "name",
-      header: "Component",
-      cell: (row) => (
-        <span className="flex flex-col">
-          <span>{row.name}</span>
-          {row.value ? <Muted>{row.value}</Muted> : null}
-        </span>
-      ),
+      header: "Name",
+      cell: (row) => row.name,
     },
+    { key: "value", header: "Value", cell: (row) => row.value || dash },
     { key: "category", header: "Category", cell: (row) => row.category.name },
     {
       key: "packageType",
       header: "Package",
-      cell: (row) => row.packageType ?? <span className="text-text-3">—</span>,
+      cell: (row) => row.packageType || dash,
     },
+    {
+      key: "mountingType",
+      header: "Mounting",
+      className: "whitespace-nowrap",
+      cell: (row) => (row.mountingType ? MOUNTING_LABELS[row.mountingType] : dash),
+    },
+    {
+      key: "attributes",
+      header: "Properties",
+      cell: (row) => describeAttributes(row, fieldsOf(row.category.id)) || dash,
+    },
+    { key: "rack", header: "Rack", cell: (row) => row.rack ?? dash },
+    { key: "location", header: "Location", cell: (row) => row.location ?? dash },
+    { key: "bin", header: "Bin", cell: (row) => row.bin ?? dash },
     {
       key: "onHand",
       header: "On hand",
@@ -141,7 +207,7 @@ export function ComponentsPanel() {
     },
     {
       key: "openBatchCount",
-      header: "Bags",
+      header: "Batches",
       numeric: true,
       cell: (row) => row.openBatchCount.toLocaleString(),
     },
@@ -189,7 +255,7 @@ export function ComponentsPanel() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <Muted className="max-w-prose">
           A component is a specific type and value within a category. On-hand is
-          the sum of every bag on the shelf.
+          the sum of every batch on the shelf.
         </Muted>
         {canManage ? (
           <Button
@@ -241,7 +307,7 @@ export function ComponentsPanel() {
         onRetry={() => void list.refetch()}
         emptyTitle="No components match"
         emptyDescription={
-          canManage ? "Add a component, then log a bag of it into inventory." : undefined
+          canManage ? "Add a component, then receive a shipment of it into inventory." : undefined
         }
         footer={
           list.meta ? (
@@ -273,14 +339,11 @@ export function ComponentsPanel() {
         onCancel={() => form.reset()}
       >
         <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-2" noValidate>
-          <InputGroup
-            label="SKU"
-            required
-            disabled={Boolean(editing)}
-            helpText={editing ? "SKU cannot be changed." : "2–40 characters, upper case."}
-            error={form.formState.errors.sku?.message}
-            {...form.register("sku")}
-          />
+          {form.formState.errors.root ? (
+            <Alert variant="destructive" className="sm:col-span-2">
+              <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
+            </Alert>
+          ) : null}
 
           <Controller
             control={form.control}
@@ -297,6 +360,7 @@ export function ComponentsPanel() {
                 }))}
                 value={field.value}
                 onValueChange={field.onChange}
+                helpText={editing ? undefined : "The SKU is generated when you save."}
                 name={field.name}
                 error={fieldState.error?.message}
               />
@@ -323,6 +387,61 @@ export function ComponentsPanel() {
             error={form.formState.errors.packageType?.message}
             {...form.register("packageType")}
           />
+          <Controller
+            control={form.control}
+            name="mountingType"
+            render={({ field }) => (
+              <InputGroup
+                label="Mounting type"
+                type="select"
+                placeholder="Not set"
+                options={withNotSet(
+                  Object.entries(MOUNTING_LABELS).map(([value, label]) => ({ value, label })),
+                )}
+                value={field.value ?? ""}
+                onValueChange={(next) => field.onChange(next === NOT_SET ? null : next)}
+                name={field.name}
+              />
+            )}
+          />
+
+          {categoryFields.map((categoryField) => {
+            const name = `attributes.${categoryField.key}` as const;
+            const label = categoryField.unit
+              ? `${categoryField.label} (${categoryField.unit})`
+              : categoryField.label;
+
+            return (
+              <Controller
+                key={`${formCategoryId}-${categoryField.key}`}
+                control={form.control}
+                name={name}
+                // Undefined would fail validation unseen once the category
+                // changes and this input is gone.
+                defaultValue=""
+                render={({ field, fieldState }) => {
+                  const choices = (categoryField.options ?? []).map((option) => ({
+                    value: option,
+                    label: option,
+                  }));
+                  return (
+                    <InputGroup
+                      label={label}
+                      type={categoryField.type}
+                      step={categoryField.type === "number" ? "any" : undefined}
+                      required={categoryField.required}
+                      options={categoryField.required ? choices : withNotSet(choices)}
+                      value={field.value ?? ""}
+                      onValueChange={(next) => field.onChange(next === NOT_SET ? "" : next)}
+                      name={field.name}
+                      error={fieldState.error?.message}
+                    />
+                  );
+                }}
+              />
+            );
+          })}
+
           <InputGroup
             label="Manufacturer part number"
             error={form.formState.errors.mpn?.message}
@@ -342,6 +461,33 @@ export function ComponentsPanel() {
             error={form.formState.errors.reorderLevel?.message}
             {...form.register("reorderLevel", { valueAsNumber: true })}
           />
+          <section className="flex flex-col gap-3 sm:col-span-2">
+            <div className="flex flex-col gap-1">
+              <H3>Location in the assembly hall</H3>
+              <Muted>Where it sits ready to use. One component per bin.</Muted>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <InputGroup
+                label="Rack"
+                placeholder="R1"
+                error={form.formState.errors.rack?.message}
+                {...form.register("rack")}
+              />
+              <InputGroup
+                label="Location"
+                placeholder="A"
+                error={form.formState.errors.location?.message}
+                {...form.register("location")}
+              />
+              <InputGroup
+                label="Bin"
+                placeholder="01"
+                error={form.formState.errors.bin?.message}
+                {...form.register("bin")}
+              />
+            </div>
+          </section>
+
           <InputGroup
             label="Description"
             type="textarea"
@@ -353,4 +499,15 @@ export function ComponentsPanel() {
       </Modal>
     </section>
   );
+}
+
+/** "Tolerance 1%, Power rating 0.25 W", in the category's field order. */
+function describeAttributes(row: Component, fields: CategoryField[]): string {
+  return fields
+    .flatMap((field) => {
+      const value = row.attributes[field.key];
+      if (!value) return [];
+      return [`${field.label} ${value}${field.unit ? ` ${field.unit}` : ""}`];
+    })
+    .join(", ");
 }

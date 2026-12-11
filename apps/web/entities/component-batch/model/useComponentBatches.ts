@@ -33,7 +33,7 @@ export function useComponentBatches(query?: QueryOptions, enabled = true) {
 }
 
 /**
- * The bags a production run may draw from for one component — only those with
+ * The batches a production run may draw from for one component — only those with
  * stock left, oldest arrival first so the natural choice is the obvious one.
  */
 export function useSelectableBatches(componentId: string | undefined) {
@@ -43,12 +43,12 @@ export function useSelectableBatches(componentId: string | undefined) {
   );
 }
 
-export function useAddComponentBatch() {
+export function useReceiveShipment() {
   const queryClient = useQueryClient();
-  const mutation = useServerActionMutation(actions.createComponentBatchAction, {
+  const mutation = useServerActionMutation(actions.receiveShipmentAction, {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: componentBatchKeys.root });
-      // On-hand is derived from the bags, so components and the dashboard
+      // On-hand is derived from the batches, so components and the dashboard
       // both read stale numbers until they refetch.
       queryClient.invalidateQueries({ queryKey: ["components"] });
       queryClient.invalidateQueries({ queryKey: ["manufacturers"] });
@@ -58,10 +58,20 @@ export function useAddComponentBatch() {
   });
 
   return {
-    addBatch: mutation.mutateAsync,
-    isAdding: mutation.isPending,
+    receive: mutation.mutateAsync,
+    isReceiving: mutation.isPending,
     error: mutation.error?.message ?? null,
   };
+}
+
+/** Changes where a batch sits in the store. */
+export function useMoveComponentBatch() {
+  const queryClient = useQueryClient();
+  const mutation = useServerActionMutation(actions.updateComponentBatchAction, {
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: componentBatchKeys.root }),
+  });
+
+  return { move: mutation.mutateAsync, isMoving: mutation.isPending };
 }
 
 export function useAdjustComponentBatch() {
@@ -69,7 +79,7 @@ export function useAdjustComponentBatch() {
   const mutation = useServerActionMutation(actions.adjustComponentBatchAction, {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: componentBatchKeys.root });
-      // On-hand is derived from bags, so the component list is now stale too.
+      // On-hand is derived from batches, so the component list is now stale too.
       queryClient.invalidateQueries({ queryKey: ["components"] });
     },
   });

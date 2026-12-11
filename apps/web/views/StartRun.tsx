@@ -9,7 +9,7 @@ export default function StartRun() {
         backHref={ROUTES.PRODUCTION}
         backLabel="All runs"
         title="Start a production batch"
-        description="Pick the product, then one batch per component. The run draws from exactly those bags."
+        description="Pick the product, then one batch per component. The run draws from exactly those batches."
       />
 
       <StartRunForm />

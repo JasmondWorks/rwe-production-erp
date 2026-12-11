@@ -8,12 +8,16 @@ import { Plus, ScanLine } from "lucide-react";
 
 import {
   BatchCodeTag,
+  isNestedPlacement,
+  PlacementFields,
   useAdjustComponentBatch,
   useComponentBatches,
+  useMoveComponentBatch,
   type ComponentBatch,
 } from "@/entities/component-batch";
 import { useAuth } from "@/shared/auth/AuthProvider";
 import { ROUTES } from "@/shared/config/routes";
+import { formatPlacement } from "@/shared/lib/placement";
 import { formatDate } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Badge } from "@/shared/ui/badge";
@@ -33,12 +37,12 @@ const REASONS = [
 ];
 
 /**
- * Stock is a list of BAGS, not a list of quantities.
+ * Stock is a list of BATCHES, not a list of quantities.
  *
  * The search box accepts the code printed on a label, which is how a
  * storekeeper standing at a shelf actually looks something up.
  */
-export function BagsPanel() {
+export function BatchesPanel() {
   const { role } = useAuth();
   const canAdjust = role === "ADMIN" || role === "STORE";
 
@@ -58,11 +62,12 @@ export function BagsPanel() {
   });
 
   const [adjusting, setAdjusting] = useState<ComponentBatch | null>(null);
+  const [moving, setMoving] = useState<ComponentBatch | null>(null);
 
   const columns: readonly TableColumn<ComponentBatch>[] = [
     {
       key: "code",
-      header: "Bag",
+      header: "Batch",
       // On a phone the printed code leads the card — it is what the operator
       // is holding and what every later step refers to.
       primary: true,
@@ -98,11 +103,33 @@ export function BagsPanel() {
         ),
     },
     {
+      key: "placement",
+      header: "Store location",
+      className: "whitespace-nowrap",
+      cell: (row) => formatPlacement(row) ?? <span className="text-text-3">—</span>,
+    },
+    {
+      key: "shipmentCode",
+      header: "Shipment",
+      cell: (row) =>
+        row.shipmentCode ? (
+          <span className="font-mono text-caption whitespace-nowrap">{row.shipmentCode}</span>
+        ) : (
+          <span className="text-text-3">—</span>
+        ),
+    },
+    {
       key: "arrivalDate",
       header: "Arrived",
       // A date split across two lines reads as two facts.
       className: "whitespace-nowrap",
       cell: (row) => formatDate(row.arrivalDate),
+    },
+    {
+      key: "bags",
+      header: "Bags",
+      numeric: true,
+      cell: (row) => row.bags.length,
     },
     {
       key: "qtyRemaining",
@@ -130,9 +157,14 @@ export function BagsPanel() {
             key: "actions",
             header: "",
             cell: (row: ComponentBatch) => (
-              <Button variant="ghost" size="sm" onClick={() => setAdjusting(row)}>
-                Adjust
-              </Button>
+              <span className="flex justify-end">
+                <Button variant="ghost" size="sm" onClick={() => setMoving(row)}>
+                  Move
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setAdjusting(row)}>
+                  Adjust
+                </Button>
+              </span>
             ),
           } satisfies TableColumn<ComponentBatch>,
         ]
@@ -143,8 +175,8 @@ export function BagsPanel() {
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <Muted className="max-w-prose">
-          Every physical bag on the shelf. Search by the code printed on a
-          label, or by component SKU.
+          Every batch on the shelf. Search by the code printed on a label, by
+          shipment, or by component SKU.
         </Muted>
         {canAdjust ? (
           <Button asChild size="sm">
@@ -170,7 +202,7 @@ export function BagsPanel() {
           inputClassName="font-mono"
         />
         <InputGroup
-          label="Hide empty bags"
+          label="Hide empty batches"
           type="checkbox"
           value={hideEmpty}
           onCheckedChange={(next) => {
@@ -189,8 +221,8 @@ export function BagsPanel() {
         isError={list.isError}
         errorMessage={list.error ?? undefined}
         onRetry={() => void list.refetch()}
-        emptyTitle="No bags match"
-        emptyDescription="Record a delivery to put stock on the shelf."
+        emptyTitle="No batches match"
+        emptyDescription="Receive a shipment to put stock on the shelf."
         footer={
           list.meta ? (
             <Pagination
@@ -203,14 +235,15 @@ export function BagsPanel() {
       />
 
       {adjusting ? (
-        <AdjustBagModal batch={adjusting} onClose={() => setAdjusting(null)} />
+        <AdjustBatchModal batch={adjusting} onClose={() => setAdjusting(null)} />
       ) : null}
+      {moving ? <MoveBatchModal batch={moving} onClose={() => setMoving(null)} /> : null}
     </section>
   );
 }
 
 /** Mounted only while open, so each open starts from the defaults. */
-function AdjustBagModal({
+function AdjustBatchModal({
   batch,
   onClose,
 }: {
@@ -244,12 +277,12 @@ function AdjustBagModal({
       });
       toast.success(
         direction === "INCREASE"
-          ? `New bag ${updated.code} created for the extra stock`
+          ? `New batch ${updated.code} created for the extra stock`
           : `${batch.code} reduced to ${updated.qtyRemaining}`,
       );
       onClose();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not adjust the bag");
+      setError(caught instanceof Error ? caught.message : "Could not adjust the batch");
     }
   };
 
@@ -278,12 +311,12 @@ function AdjustBagModal({
             {
               label: "Decrease",
               value: "DECREASE",
-              description: "Takes stock off this bag",
+              description: "Takes stock off this batch",
             },
             {
               label: "Increase",
               value: "INCREASE",
-              description: "Creates a NEW bag with its own label — received quantity is never rewritten",
+              description: "Creates a NEW batch with its own label — received quantity is never rewritten",
             },
           ]}
           value={direction}
@@ -320,6 +353,65 @@ function AdjustBagModal({
         <P className="text-caption text-text-3">
           Adjustments are ledger entries — nothing is edited or deleted.
         </P>
+      </div>
+    </Modal>
+  );
+}
+
+/** Mounted only while open, so each open starts from where the batch is now. */
+function MoveBatchModal({
+  batch,
+  onClose,
+}: {
+  batch: ComponentBatch;
+  onClose: () => void;
+}) {
+  const { move, isMoving } = useMoveComponentBatch();
+  const [placement, setPlacement] = useState({
+    rack: batch.rack ?? "",
+    location: batch.location ?? "",
+    bin: batch.bin ?? "",
+  });
+  const [error, setError] = useState<string | null>(null);
+
+  const onConfirm = async () => {
+    setError(null);
+    const trimmed = {
+      rack: placement.rack.trim(),
+      location: placement.location.trim(),
+      bin: placement.bin.trim(),
+    };
+    if (!isNestedPlacement(trimmed)) {
+      return setError("A bin needs its location, and a location needs its rack.");
+    }
+
+    try {
+      await move({ id: batch.id, ...trimmed });
+      toast.success(`${batch.code} location updated`);
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not move the batch");
+    }
+  };
+
+  return (
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={`Move ${batch.code}`}
+      subtitle="Where this batch sits in the store"
+      cancelText="Cancel"
+      confirmText={isMoving ? "Saving…" : "Save location"}
+      isConfirmDisabled={isMoving}
+      onConfirm={() => void onConfirm()}
+    >
+      <div className="flex flex-col gap-4">
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        <PlacementFields value={placement} onChange={setPlacement} />
       </div>
     </Modal>
   );

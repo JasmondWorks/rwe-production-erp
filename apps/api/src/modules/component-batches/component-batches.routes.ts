@@ -11,15 +11,16 @@ import { componentBatchesController } from './component-batches.controller.js';
 import {
   adjustBatchBody,
   codeParam,
-  createComponentBatchBody,
   listComponentBatchesQuery,
+  receiveShipmentBody,
+  updateComponentBatchBody,
 } from '@erp/contracts/modules/component-batches/dtos/index';
 
 export const componentBatchesRoutes = Router();
 
 componentBatchesRoutes.use(authenticate, passwordGate);
 
-// Everyone can read bags — production needs the picker, store needs the shelf.
+// Everyone can read batches — production needs the picker, store needs the shelf.
 componentBatchesRoutes.get(
   '/',
   authorize(...PERMISSIONS.VIEW_STOCK),
@@ -27,12 +28,12 @@ componentBatchesRoutes.get(
   componentBatchesController.list,
 );
 
-// Logging a bag into inventory is the storekeeper's job.
+// Receiving a shipment into inventory is the storekeeper's job.
 componentBatchesRoutes.post(
-  '/',
+  '/shipments',
   authorize(...PERMISSIONS.RECEIPTS),
-  validate({ body: createComponentBatchBody }),
-  componentBatchesController.create,
+  validate({ body: receiveShipmentBody }),
+  componentBatchesController.receive,
 );
 
 // Before /:id, or "by-code" would be read as an id.
@@ -48,6 +49,14 @@ componentBatchesRoutes.get(
   authorize(...PERMISSIONS.VIEW_STOCK),
   validate({ params: idParam }),
   componentBatchesController.getById,
+);
+
+// Moving a batch to another place in the store.
+componentBatchesRoutes.patch(
+  '/:id',
+  authorize(...PERMISSIONS.RECEIPTS),
+  validate({ params: idParam, body: updateComponentBatchBody }),
+  componentBatchesController.update,
 );
 
 componentBatchesRoutes.post(

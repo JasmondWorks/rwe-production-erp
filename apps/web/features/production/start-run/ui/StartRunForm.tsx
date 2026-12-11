@@ -182,8 +182,8 @@ export function StartRunForm() {
           <div className="flex flex-col gap-1">
             <H3>Choose a batch per component</H3>
             <Muted>
-              The run draws from exactly these bags. Nothing is auto-allocated,
-              which is what makes a unit traceable to the bag it came from.
+              The run draws from exactly these batches. Nothing is auto-allocated,
+              which is what makes a unit traceable to the batch it came from.
             </Muted>
           </div>
 
@@ -208,7 +208,7 @@ export function StartRunForm() {
                     </P>
                     <Muted>
                       {line.qtyPerUnit} {line.unit} per unit · {line.onHand.toLocaleString()}{" "}
-                      in stock across all bags
+                      in stock across all batches
                     </Muted>
                   </div>
 
@@ -218,7 +218,7 @@ export function StartRunForm() {
                       type="select"
                       required
                       placeholder={
-                        options.length === 0 ? "No bags with stock" : "Pick a bag"
+                        options.length === 0 ? "No batches with stock" : "Pick a batch"
                       }
                       options={options.map((bag) => ({
                         value: bag.id,
@@ -235,7 +235,7 @@ export function StartRunForm() {
                       </Muted>
                     ) : options.length === 0 ? (
                       <Muted className="text-coral-text">
-                        Record a delivery for this component first.
+                        Receive a shipment of this component first.
                       </Muted>
                     ) : null}
                   </div>
@@ -248,7 +248,7 @@ export function StartRunForm() {
 
       {allPicked ? (
         <Card>
-          <H3>These bags can make</H3>
+          <H3>These batches can make</H3>
           <div className="flex items-baseline gap-2">
             <span className="numeric text-h3 text-accent">{maxUnits}</span>
             <Muted>units before a batch runs out</Muted>
@@ -273,7 +273,7 @@ export function StartRunForm() {
             <Alert variant="warning">
               <TriangleAlert />
               <AlertDescription>
-                You planned {plannedQty} but these bags cover {maxUnits}. The run
+                You planned {plannedQty} but these batches cover {maxUnits}. The run
                 can still start — you will swap a batch partway through, which
                 closes out a sub-batch first.
               </AlertDescription>

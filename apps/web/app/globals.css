@@ -420,6 +420,28 @@
 }
 
 @media print {
+  /* A shipment prints many labels, so they must flow over as many pages as they
+     need: drop the page behind, and let the dialog be an ordinary block. */
+  body:has(.print-label) > *:not(:has(.print-label)),
+  [role="dialog"]:has(.print-label) > *:not(:has(.print-label)) {
+    display: none !important;
+  }
+  [role="dialog"]:has(.print-label) {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    /* Not `transform: none` too: the minifier folds the pair and drops this. */
+    translate: 0 0 !important;
+    animation: none !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  .print-label {
+    margin-bottom: 4mm;
+  }
   body * {
     visibility: hidden;
   }

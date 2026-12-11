@@ -5,11 +5,15 @@ import { pageMeta, type PageMeta } from '../../shared/http/respond.js';
 
 import { categoriesRepository } from './categories.repository.js';
 import type {
+  CategoryField,
   CategoryResponse,
   CreateCategoryBody,
   ListCategoriesQuery,
   UpdateCategoryBody,
 } from '@erp/contracts/modules/categories/dtos/index';
+
+/** Written only through the validated DTO, so the stored shape is known. */
+const toFields = (json: Prisma.JsonValue) => json as unknown as CategoryField[];
 
 type CategoryWithCount = Category & { _count: { components: number } };
 
@@ -18,6 +22,7 @@ function toCategoryResponse(category: CategoryWithCount): CategoryResponse {
     id: category.id,
     name: category.name,
     description: category.description,
+    fields: toFields(category.fields),
     isActive: category.isActive,
     componentCount: category._count.components,
     createdAt: category.createdAt.toISOString(),
@@ -59,6 +64,7 @@ export const categoriesService = {
       await categoriesRepository.insert({
         name: input.name,
         description: input.description ?? null,
+        fields: (input.fields ?? []) as Prisma.InputJsonValue,
       }),
     );
   },
@@ -90,16 +96,28 @@ export const categoriesService = {
       await categoriesRepository.update(id, {
         ...(patch.name === undefined ? {} : { name: patch.name }),
         ...(patch.description === undefined ? {} : { description: patch.description }),
+        ...(patch.fields === undefined
+          ? {}
+          : { fields: patch.fields as Prisma.InputJsonValue }),
         ...(patch.isActive === undefined ? {} : { isActive: patch.isActive }),
       }),
     );
   },
 
-  async assertUsable(id: string): Promise<void> {
+  /** A category's fields, deactivated or not — for editing what is already in it. */
+  async getFields(id: string): Promise<{ fields: CategoryField[] }> {
+    const category = await categoriesRepository.findById(id);
+    if (!category) throw new NotFoundError('NOT_FOUND', 'No such category');
+    return { fields: toFields(category.fields) };
+  },
+
+  /** Returns the category's name and fields, which new components need. */
+  async assertUsable(id: string): Promise<{ name: string; fields: CategoryField[] }> {
     const category = await categoriesRepository.findById(id);
     if (!category) throw new NotFoundError('NOT_FOUND', 'No such category');
     if (!category.isActive) {
       throw new ConflictError('INACTIVE_REFERENCE', 'That category is deactivated');
     }
+    return { name: category.name, fields: toFields(category.fields) };
   },
 };

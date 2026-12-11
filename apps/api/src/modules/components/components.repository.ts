@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, type MountingType } from '@prisma/client';
 
 import { prisma, type Db } from '../../shared/db/prisma.js';
 
@@ -11,6 +11,11 @@ export interface ComponentRow {
   name: string;
   value: string | null;
   packageType: string | null;
+  mountingType: MountingType | null;
+  attributes: Prisma.JsonValue;
+  rack: string | null;
+  location: string | null;
+  bin: string | null;
   mpn: string | null;
   description: string | null;
   unit: string;
@@ -28,7 +33,7 @@ interface RawComponentRow extends Omit<ComponentRow, 'onHand' | 'openBatchCount'
 }
 
 /**
- * On-hand is DERIVED — the sum of qtyRemaining across the component's bags,
+ * On-hand is DERIVED — the sum of qtyRemaining across the component's batches,
  * never a stored counter. Computed in SQL rather than per row, because the
  * component list is the hottest read in the product and a per-row aggregate
  * would be an N+1 over 5,000 components.
@@ -37,6 +42,7 @@ const SELECT_WITH_STOCK = Prisma.sql`
   SELECT
     c."id", c."sku", c."categoryId", cat."name" AS "categoryName",
     c."name", c."value", c."packageType", c."mpn", c."description",
+    c."mountingType", c."attributes", c."rack", c."location", c."bin",
     c."unit", c."reorderLevel", c."isActive", c."createdAt", c."updatedAt",
     COALESCE(s."onHand", 0) AS "onHand",
     COALESCE(s."openBatchCount", 0) AS "openBatchCount"
@@ -59,6 +65,21 @@ export const componentsRepository = {
   findById: (id: string, db: Db = prisma) => db.component.findUnique({ where: { id } }),
 
   findBySku: (sku: string, db: Db = prisma) => db.component.findUnique({ where: { sku } }),
+
+  /** The active component holding an assembly-hall bin, if any. */
+  findActiveInBin: (
+    placement: { rack: string | null; location: string | null; bin: string },
+    exceptId: string | undefined,
+    db: Db = prisma,
+  ) =>
+    db.component.findFirst({
+      where: {
+        ...placement,
+        isActive: true,
+        ...(exceptId === undefined ? {} : { id: { not: exceptId } }),
+      },
+      select: { sku: true },
+    }),
 
   insert: (data: Prisma.ComponentCreateInput, db: Db = prisma) =>
     db.component.create({ data }),
@@ -139,7 +160,7 @@ export const componentsRepository = {
     };
   },
 
-  /** Open bags block deactivation — stock on the shelf must stay visible. */
+  /** Open batches block deactivation — stock on the shelf must stay visible. */
   countOpenBatches: (componentId: string, db: Db = prisma) =>
     db.componentBatch.count({ where: { componentId, qtyRemaining: { gt: 0 } } }),
 

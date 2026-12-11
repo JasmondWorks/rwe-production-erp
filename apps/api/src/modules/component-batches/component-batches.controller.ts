@@ -5,8 +5,9 @@ import { created, ok } from '../../shared/http/respond.js';
 import { componentBatchesService } from './component-batches.service.js';
 import type {
   AdjustBatchBody,
-  CreateComponentBatchBody,
   ListComponentBatchesQuery,
+  ReceiveShipmentBody,
+  UpdateComponentBatchBody,
 } from '@erp/contracts/modules/component-batches/dtos/index';
 
 export const componentBatchesController = {
@@ -17,13 +18,22 @@ export const componentBatchesController = {
     ok(res, batches, meta);
   }) satisfies RequestHandler,
 
-  /** Logging one bag into inventory. 201 — the code is printed from the body. */
-  create: (async (req, res) => {
-    const batch = await componentBatchesService.create(
-      req.valid.body as CreateComponentBatchBody,
+  /** Receiving a shipment. 201 — the labels are printed from the body. */
+  receive: (async (req, res) => {
+    const shipment = await componentBatchesService.receive(
+      req.valid.body as ReceiveShipmentBody,
       req.user!,
     );
-    created(res, { batch });
+    created(res, { shipment });
+  }) satisfies RequestHandler,
+
+  update: (async (req, res) => {
+    const { id } = req.valid.params as { id: string };
+    const batch = await componentBatchesService.update(
+      id,
+      req.valid.body as UpdateComponentBatchBody,
+    );
+    ok(res, { batch });
   }) satisfies RequestHandler,
 
   getById: (async (req, res) => {

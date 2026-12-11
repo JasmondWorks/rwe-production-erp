@@ -144,13 +144,13 @@ function CloseSubBatchForm({
           {overLimit ? <TriangleAlert /> : null}
           <AlertTitle>
             {units} unit(s) of components will be consumed
-            {overLimit ? ` — these bags cover only ${maxUnits}` : ""}
+            {overLimit ? ` — these batches cover only ${maxUnits}` : ""}
           </AlertTitle>
           <AlertDescription>
             <Muted>
               {overLimit
                 ? "Lower the count, or swap a batch first."
-                : `${maxUnits} unit(s) possible with the current bags.`}
+                : `${maxUnits} unit(s) possible with the current batches.`}
             </Muted>
           </AlertDescription>
         </Alert>
@@ -171,7 +171,7 @@ function CloseSubBatchForm({
                   <span className="numeric text-text-1">{draw.toLocaleString()}</span>
                   <Muted>
                     leaving {after.toLocaleString()}
-                    {after === 0 ? " — bag empties, a swap will be needed" : ""}
+                    {after === 0 ? " — batch empties, a swap will be needed" : ""}
                   </Muted>
                 </div>
               );

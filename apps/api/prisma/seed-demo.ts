@@ -4,7 +4,7 @@
  * Builds the whole chain so the traceability story can be walked end to end
  * without clicking through every screen:
  *
- *   Manufacturer/Supplier -> ComponentBatch (bags)
+ *   Supplier -> ReceivedShipment -> ComponentBatch (bags, manufacturer)
  *     -> ProductionBatch -> SubBatch
  *
  * Calls the SERVICE layer, not the HTTP API, so it exercises the real business
@@ -48,7 +48,7 @@ async function main(): Promise<void> {
       "FinishedMovement",
       "ProductionSubBatchSource", "ProductionSubBatch",
       "ProductionBatchSource", "ProductionBomItem", "ProductionBatch",
-      "ComponentMovement", "ComponentBatch",
+      "ComponentMovement", "ComponentBag", "ComponentBatch", "ReceivedShipment",
       "BomItem", "Component", "Category",
       "Manufacturer", "Supplier", "Product"
     CASCADE
@@ -59,10 +59,16 @@ async function main(): Promise<void> {
   const capacitors = await categoriesService.create({
     name: 'Capacitors',
     description: 'Ceramic, electrolytic and tantalum capacitors',
+    fields: [
+      { key: 'voltage', label: 'Voltage rating', type: 'number', unit: 'V', required: false },
+    ],
   });
   const resistors = await categoriesService.create({
     name: 'Resistors',
     description: 'Thick and thin film resistors',
+    fields: [
+      { key: 'tolerance', label: 'Tolerance', type: 'select', options: ['1%', '5%'], required: false },
+    ],
   });
   const semiconductors = await categoriesService.create({
     name: 'Semiconductors',
@@ -98,6 +104,11 @@ async function main(): Promise<void> {
     name: 'Ceramic capacitor',
     value: '100nF',
     packageType: '0402',
+    mountingType: 'SMT',
+    attributes: { voltage: '16' },
+    rack: 'R1',
+    location: 'A',
+    bin: '01',
     mpn: 'GRM155R71C104KA88D',
     unit: 'pcs',
     reorderLevel: 2000,
@@ -117,6 +128,11 @@ async function main(): Promise<void> {
     name: 'Thick film resistor 1%',
     value: '10k',
     packageType: '0603',
+    mountingType: 'SMT',
+    attributes: { tolerance: '1%' },
+    rack: 'R1',
+    location: 'B',
+    bin: '01',
     unit: 'pcs',
     reorderLevel: 3000,
   });
@@ -145,40 +161,50 @@ async function main(): Promise<void> {
     ],
   });
 
-  // ---- inbound: bags logged straight into inventory ----------------------
-  console.log('Logging bags into inventory…');
+  // ---- inbound: shipments received into inventory ------------------------
+  console.log('Receiving shipments…');
 
-  // Deliberately several bags of the SAME component from DIFFERENT
-  // manufacturers — the case that makes bag-level identity necessary.
-  const intake = [
-    { componentId: cap100n.id, manufacturer: { id: murata.id }, supplier: { id: lcsc.id },
-      qty: 5000, lotRef: 'DC2448', departureDate: daysAgo(21), arrivalDate: daysAgo(14) },
-    { componentId: cap100n.id, manufacturer: { id: samsung.id }, supplier: { id: lcsc.id },
-      qty: 3000, lotRef: 'SEM-9921', departureDate: daysAgo(21), arrivalDate: daysAgo(14) },
-    { componentId: cap10u.id, manufacturer: { id: murata.id }, supplier: { id: lcsc.id },
-      qty: 1200, lotRef: 'DC2451', departureDate: daysAgo(21), arrivalDate: daysAgo(14) },
-    { componentId: res10k.id, manufacturer: { id: yageo.id }, supplier: { id: lcsc.id },
-      qty: 10000, lotRef: 'YG-7781', departureDate: daysAgo(21), arrivalDate: daysAgo(14) },
-    { componentId: mcu.id, manufacturer: { id: st.id }, supplier: { id: lcsc.id },
-      qty: 250, lotRef: 'ST-2540', departureDate: daysAgo(21), arrivalDate: daysAgo(14) },
-    { componentId: cap100n.id, manufacturer: { id: murata.id }, supplier: { id: localVendor.id },
-      qty: 2000, lotRef: 'DC2509', arrivalDate: daysAgo(3) },
-    // A manufacturer typed rather than picked: created on the spot, which is
-    // the whole point of accepting a name here.
-    { componentId: mcu.id, manufacturer: { name: 'STMicroelectronics (Shenzhen)' },
-      supplier: { id: localVendor.id }, qty: 120, lotRef: 'ST-2602', arrivalDate: daysAgo(3) },
-  ];
-
-  const bags = [];
-  for (const entry of intake) {
-    bags.push(await componentBatchesService.create(entry, actor));
-  }
+  // Deliberately several batches of the SAME component from DIFFERENT
+  // manufacturers — the case that makes batch-level identity necessary.
+  const overseas = await componentBatchesService.receive(
+    {
+      supplier: { id: lcsc.id },
+      departureDate: daysAgo(21),
+      arrivalDate: daysAgo(14),
+      batches: [
+        // Several bags of one batch, one of them part-full.
+        { componentId: cap100n.id, manufacturer: { id: murata.id }, lotRef: 'DC2448',
+          bags: [2000, 2000, 1000], rack: 'S1', location: 'A' },
+        { componentId: cap100n.id, manufacturer: { id: samsung.id }, lotRef: 'SEM-9921', bags: [3000] },
+        { componentId: cap10u.id, manufacturer: { id: murata.id }, lotRef: 'DC2451', bags: [1200] },
+        { componentId: res10k.id, manufacturer: { id: yageo.id }, lotRef: 'YG-7781',
+          bags: [5000, 5000], rack: 'S1', location: 'B' },
+        { componentId: mcu.id, manufacturer: { id: st.id }, lotRef: 'ST-2540', bags: [250] },
+      ],
+    },
+    actor,
+  );
+  const local = await componentBatchesService.receive(
+    {
+      supplier: { id: localVendor.id },
+      arrivalDate: daysAgo(3),
+      batches: [
+        { componentId: cap100n.id, manufacturer: { id: murata.id }, lotRef: 'DC2509', bags: [2000] },
+        // A manufacturer typed rather than picked: created on the spot, which
+        // is the whole point of accepting a name here.
+        { componentId: mcu.id, manufacturer: { name: 'STMicroelectronics (Shenzhen)' },
+          lotRef: 'ST-2602', bags: [120] },
+      ],
+    },
+    actor,
+  );
+  const batches = [...overseas.batches, ...local.batches];
 
   console.log('\n--- Printed labels ---');
-  for (const bag of bags) {
+  for (const batch of batches) {
     console.log(
-      `  ${bag.code}  ${bag.component.sku.padEnd(16)} ${(bag.component.value ?? '').padEnd(8)}` +
-        ` mfr=${(bag.manufacturer?.name ?? 'unknown').padEnd(30)} lot=${(bag.lotRef ?? '-').padEnd(10)} qty=${bag.qtyRemaining}`,
+      `  ${batch.code}  ${batch.component.sku.padEnd(16)} ${(batch.component.value ?? '').padEnd(8)}` +
+        ` mfr=${(batch.manufacturer?.name ?? 'unknown').padEnd(30)} lot=${(batch.lotRef ?? '-').padEnd(10)} bags=${batch.bags.join('+')}`,
     );
   }
 
@@ -189,11 +215,11 @@ async function main(): Promise<void> {
     dir: 'asc',
   });
 
-  console.log('\n--- Stock on hand (derived from bags) ---');
+  console.log('\n--- Stock on hand (derived from batches) ---');
   for (const component of components.components) {
     console.log(
       `  ${component.sku.padEnd(16)} onHand=${String(component.onHand).padStart(6)}` +
-        `  bags=${component.openBatchCount}  reorder=${component.reorderLevel}` +
+        `  batches=${component.openBatchCount}  reorder=${component.reorderLevel}` +
         `  ${component.isLow ? 'LOW' : ''}`,
     );
   }
@@ -210,7 +236,7 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    `\nSeeded: ${bags.length} bags, 1 product with a 4-line BOM.`,
+    `\nSeeded: ${batches.length} batches, 1 product with a 4-line BOM.`,
   );
 }
 

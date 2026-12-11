@@ -39,7 +39,7 @@ export default function PartsSources() {
     <section className="flex flex-col gap-6">
       <PageHeader
         title="Parts Sources"
-        description="Who made a part, and who sold it to you — recorded on every bag so a finished unit traces back to both."
+        description="Who made a part, and who sold it to you — recorded on every batch so a finished unit traces back to both."
       />
 
       <Tabs

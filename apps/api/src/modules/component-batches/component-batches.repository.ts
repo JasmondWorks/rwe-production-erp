@@ -1,8 +1,9 @@
 import { Prisma } from '@prisma/client';
 
 import { prisma, type Db } from '../../shared/db/prisma.js';
+import type { Placement } from '../../shared/utils/placement.js';
 
-/** A bag joined with the names a screen or label needs. */
+/** A batch joined with the names a screen or label needs. */
 export interface BatchRow {
   id: string;
   code: string;
@@ -18,6 +19,11 @@ export interface BatchRow {
   qtyReceived: number;
   qtyRemaining: number;
   lotRef: string | null;
+  rack: string | null;
+  location: string | null;
+  bin: string | null;
+  shipmentCode: string | null;
+  bags: number[];
   departureDate: Date | null;
   arrivalDate: Date;
   note: string | null;
@@ -32,11 +38,17 @@ const SELECT_BATCH = Prisma.sql`
     b."manufacturerId", m."name" AS "manufacturerName",
     b."supplierId", s."name" AS "supplierName",
     b."qtyReceived", b."qtyRemaining", b."lotRef",
+    b."rack", b."location", b."bin", sh."code" AS "shipmentCode",
+    ARRAY(
+      SELECT g."qty" FROM "ComponentBag" g
+      WHERE g."componentBatchId" = b."id" ORDER BY g."sequence"
+    ) AS "bags",
     b."departureDate", b."arrivalDate", b."note", b."createdAt"
   FROM "ComponentBatch" b
   JOIN "Component" c ON c."id" = b."componentId"
   LEFT JOIN "Manufacturer" m ON m."id" = b."manufacturerId"
   LEFT JOIN "Supplier" s ON s."id" = b."supplierId"
+  LEFT JOIN "ReceivedShipment" sh ON sh."id" = b."shipmentId"
 `;
 
 export const componentBatchesRepository = {
@@ -59,6 +71,15 @@ export const componentBatchesRepository = {
     `;
     return rows[0] ?? null;
   },
+
+  /** A shipment's batches, in the order they were logged. */
+  findRowsByShipment: (shipmentId: string, db: Db = prisma) =>
+    db.$queryRaw<BatchRow[]>`
+      ${SELECT_BATCH} WHERE b."shipmentId" = ${shipmentId} ORDER BY b."code"
+    `,
+
+  setPlacement: (id: string, placement: Placement, db: Db = prisma) =>
+    db.componentBatch.update({ where: { id }, data: placement, select: { id: true } }),
 
   async listRows(
     filters: {
@@ -91,7 +112,7 @@ export const componentBatchesRepository = {
     if (filters.q) {
       const like = `%${filters.q}%`;
       conditions.push(
-        Prisma.sql`(b."code" ILIKE ${like} OR b."lotRef" ILIKE ${like} OR c."sku" ILIKE ${like})`,
+        Prisma.sql`(b."code" ILIKE ${like} OR b."lotRef" ILIKE ${like} OR c."sku" ILIKE ${like} OR sh."code" ILIKE ${like})`,
       );
     }
 
@@ -123,10 +144,10 @@ export const componentBatchesRepository = {
   },
 
   /**
-   * Locks the named bags for update, in a fixed order.
+   * Locks the named batches for update, in a fixed order.
    *
    * Consistent lock ordering across transactions is what prevents a deadlock
-   * when two runs need the same two bags.
+   * when two runs need the same two batches.
    */
   lockByIds: (ids: readonly string[], tx: Prisma.TransactionClient) =>
     ids.length === 0
@@ -145,7 +166,7 @@ export const componentBatchesRepository = {
   ) => tx.componentBatch.createMany({ data: [...data] }),
 
   /**
-   * Draws down one bag, guarded.
+   * Draws down one batch, guarded.
    *
    * The `qtyRemaining >= qty` predicate is the real safety net: if a concurrent
    * transaction got there first the UPDATE matches no row, and we fail loudly
