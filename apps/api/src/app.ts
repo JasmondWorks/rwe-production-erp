@@ -1,7 +1,10 @@
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
-import helmet from 'helmet';
+// helmet ships dual ESM/CJS types. Under the CJS resolution Vercel's builder
+// uses, the default import models the whole module.exports object and is not
+// callable; the namespace's `default` is the middleware factory under both.
+import * as helmetModule from 'helmet';
 import { pinoHttp } from 'pino-http';
 
 import { env, isProduction } from './config/env.js';
@@ -50,7 +53,7 @@ export function createApp(): Express {
   );
 
   // 3. security headers
-  app.use(helmet());
+  app.use(helmetModule.default());
 
   // 4. CORS in development only — production is same-origin via the Next rewrite
   if (!isProduction) {
