@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, type MountingType } from '@prisma/client';
 
 import { prisma, type Db } from '../../shared/db/prisma.js';
 
@@ -11,6 +11,11 @@ export interface ComponentRow {
   name: string;
   value: string | null;
   packageType: string | null;
+  mountingType: MountingType | null;
+  attributes: Prisma.JsonValue;
+  rack: string | null;
+  location: string | null;
+  bin: string | null;
   mpn: string | null;
   description: string | null;
   unit: string;
@@ -28,7 +33,7 @@ interface RawComponentRow extends Omit<ComponentRow, 'onHand' | 'openBatchCount'
 }
 
 /**
- * On-hand is DERIVED — the sum of qtyRemaining across the component's bags,
+ * On-hand is DERIVED — the sum of qtyRemaining across the component's batches,
  * never a stored counter. Computed in SQL rather than per row, because the
  * component list is the hottest read in the product and a per-row aggregate
  * would be an N+1 over 5,000 components.
@@ -37,11 +42,15 @@ const SELECT_WITH_STOCK = Prisma.sql`
   SELECT
     c."id", c."sku", c."categoryId", cat."name" AS "categoryName",
     c."name", c."value", c."packageType", c."mpn", c."description",
+    c."mountingType", c."attributes", rk."name" AS "rack", lo."name" AS "location", bn."name" AS "bin",
     c."unit", c."reorderLevel", c."isActive", c."createdAt", c."updatedAt",
     COALESCE(s."onHand", 0) AS "onHand",
     COALESCE(s."openBatchCount", 0) AS "openBatchCount"
   FROM "Component" c
   JOIN "Category" cat ON cat."id" = c."categoryId"
+  LEFT JOIN "Rack" rk ON rk."id" = c."rackId"
+  LEFT JOIN "Location" lo ON lo."id" = c."locationId"
+  LEFT JOIN "Bin" bn ON bn."id" = c."binId"
   LEFT JOIN (
     SELECT "componentId",
            SUM("qtyRemaining") AS "onHand",
@@ -60,10 +69,21 @@ export const componentsRepository = {
 
   findBySku: (sku: string, db: Db = prisma) => db.component.findUnique({ where: { sku } }),
 
-  insert: (data: Prisma.ComponentCreateInput, db: Db = prisma) =>
+  /** The active component holding an assembly-hall bin, if any. */
+  findActiveInBin: (binId: string, exceptId: string | undefined, db: Db = prisma) =>
+    db.component.findFirst({
+      where: {
+        binId,
+        isActive: true,
+        ...(exceptId === undefined ? {} : { id: { not: exceptId } }),
+      },
+      select: { sku: true },
+    }),
+
+  insert: (data: Prisma.ComponentUncheckedCreateInput, db: Db = prisma) =>
     db.component.create({ data }),
 
-  update: (id: string, data: Prisma.ComponentUpdateInput, db: Db = prisma) =>
+  update: (id: string, data: Prisma.ComponentUncheckedUpdateInput, db: Db = prisma) =>
     db.component.update({ where: { id } , data }),
 
   async findWithStock(id: string, db: Db = prisma): Promise<ComponentRow | null> {
@@ -139,7 +159,7 @@ export const componentsRepository = {
     };
   },
 
-  /** Open bags block deactivation — stock on the shelf must stay visible. */
+  /** Open batches block deactivation — stock on the shelf must stay visible. */
   countOpenBatches: (componentId: string, db: Db = prisma) =>
     db.componentBatch.count({ where: { componentId, qtyRemaining: { gt: 0 } } }),
 

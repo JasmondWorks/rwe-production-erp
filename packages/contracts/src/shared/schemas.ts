@@ -20,7 +20,8 @@ export const roleEnum = z.enum(['ADMIN', 'STORE', 'PRODUCTION']);
 export const boolQuery = z.enum(['true', 'false']).transform((v) => v === 'true');
 export const pageQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
+  // Pickers load a whole list at once (up to 500); a lower cap rejects them.
+  limit: z.coerce.number().int().min(1).max(500).default(20),
 });
 export const dateRangeQuery = z.object({
   from: z.coerce.date().optional(),
@@ -49,6 +50,31 @@ export const partyRef = z.union([
   z.object({ id }).strict(),
   z.object({ name: text(160) }).strict(),
 ]);
+
+/**
+ * Where something physically sits: rack > location > bin.
+ *
+ * A location is within a rack and a bin is within a location, so a narrower
+ * level is meaningless without the wider one. The three travel together —
+ * sending any of them REPLACES the whole placement, and a blank means "unset".
+ */
+const slot = z.string().trim().toUpperCase().max(40).optional();
+export const placementFields = { rack: slot, location: slot, bin: slot };
+export const placementResponse = {
+  rack: z.string().nullable(),
+  location: z.string().nullable(),
+  bin: z.string().nullable(),
+};
+
+export const isNestedPlacement = (v: {
+  rack?: string | undefined;
+  location?: string | undefined;
+  bin?: string | undefined;
+}) => (!v.location || Boolean(v.rack)) && (!v.bin || Boolean(v.location));
+export const placementRule = {
+  path: ['rack'],
+  message: 'A bin needs its location, and a location needs its rack',
+};
 
 export type PartyRef = z.infer<typeof partyRef>;
 

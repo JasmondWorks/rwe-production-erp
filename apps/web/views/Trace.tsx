@@ -2,7 +2,13 @@
 
 import { useQueryState } from "nuqs";
 import { useState } from "react";
-import { ArrowDownRight, ArrowUpLeft, PackageSearch, Search, TriangleAlert } from "lucide-react";
+import {
+  ArrowDownRight,
+  ArrowUpLeft,
+  PackageSearch,
+  Search,
+  TriangleAlert,
+} from "lucide-react";
 
 import { BatchCodeTag } from "@/entities/component-batch";
 import {
@@ -44,7 +50,7 @@ export default function Trace() {
     <section className="flex flex-col gap-6">
       <PageHeader
         title="Trace & Recall"
-        description="Enter a bag code (CB-…) to find every unit containing it, or a unit ID (PB-…-A) to inspect every component bag inside it."
+        description="Enter a batch code (CB-…) to find every unit containing it, or a unit ID (PB-…-A) to inspect every component batch inside it."
       />
 
       <Card className="gap-4 p-5">
@@ -52,7 +58,9 @@ export default function Trace() {
           className="flex flex-wrap items-end gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            void setCommitted(draft.trim() === "" ? null : draft.trim().toUpperCase());
+            void setCommitted(
+              draft.trim() === "" ? null : draft.trim().toUpperCase(),
+            );
           }}
         >
           <InputGroup
@@ -82,7 +90,7 @@ export default function Trace() {
         <div className="flex flex-wrap items-center gap-4 border-t border-card-line pt-3 text-caption text-text-3">
           <span className="inline-flex items-center gap-1.5">
             <span className="font-mono text-text-2">CB-YYYY-NNNN</span>
-            <span>Forward recall from component bag</span>
+            <span>Forward recall from component batch</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="font-mono text-text-2">PB-YYYY-NNNN-X</span>
@@ -97,8 +105,9 @@ export default function Trace() {
           <AlertTitle>That does not look like a traceable code</AlertTitle>
           <AlertDescription>
             <P>
-              Bag codes look like <span className="font-mono">CB-2026-0001</span>.
-              Unit IDs look like <span className="font-mono">PB-2026-0001-A</span>.
+              Batch codes look like{" "}
+              <span className="font-mono">CB-2026-0001</span>. Unit IDs look
+              like <span className="font-mono">PB-2026-0001-A</span>.
             </P>
           </AlertDescription>
         </Alert>
@@ -129,7 +138,9 @@ export default function Trace() {
                   <H3 className="font-mono text-h3 text-text-1">
                     {subBatch.trace.subBatch.code}
                   </H3>
-                  <Badge variant="info">{subBatch.trace.subBatch.runStatus}</Badge>
+                  <Badge variant="info">
+                    {subBatch.trace.subBatch.runStatus}
+                  </Badge>
                 </div>
                 <p className="text-body-sm text-text-2">
                   <span className="font-mono text-caption text-text-3">
@@ -145,7 +156,9 @@ export default function Trace() {
 
             <div className="grid grid-cols-1 gap-3 rounded-lg border border-card-line bg-card-fill p-3.5 sm:grid-cols-3">
               <div>
-                <span className="block text-[12px] text-text-3">Good units</span>
+                <span className="block text-[12px] text-text-3">
+                  Good units
+                </span>
                 <span className="numeric text-h3 font-semibold text-success">
                   {subBatch.trace.subBatch.goodQty.toLocaleString()}
                 </span>
@@ -170,8 +183,10 @@ export default function Trace() {
 
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <H3>Component provenance ({subBatch.trace.consumption.length})</H3>
-              <Muted>Exact bags drawn for this unit block</Muted>
+              <H3>
+                Component provenance ({subBatch.trace.consumption.length})
+              </H3>
+              <Muted>Exact batches drawn for this unit block</Muted>
             </div>
             <div className="relative flex flex-col gap-3 pl-6 before:absolute before:top-4 before:bottom-4 before:left-2 before:w-px before:bg-card-line-strong">
               {subBatch.trace.consumption.map((entry) => (
@@ -188,7 +203,9 @@ export default function Trace() {
                       </span>
                       <span className="font-medium text-text-1">
                         {entry.component.name}
-                        {entry.component.value ? ` ${entry.component.value}` : ""}
+                        {entry.component.value
+                          ? ` ${entry.component.value}`
+                          : ""}
                       </span>
                       <span className="numeric ml-auto rounded-md bg-card-fill px-2.5 py-0.5 text-caption font-medium text-text-1">
                         {entry.qtyConsumed.toLocaleString()} used
@@ -199,7 +216,9 @@ export default function Trace() {
                         ? `Manufacturer: ${entry.manufacturer.name}`
                         : "Manufacturer unknown"}
                       {entry.lotRef ? ` | Lot ${entry.lotRef}` : ""}
-                      {entry.supplier ? ` | Supplier: ${entry.supplier.name}` : ""}
+                      {entry.supplier
+                        ? ` | Supplier: ${entry.supplier.name}`
+                        : ""}
                       {` | Arrived ${formatDate(entry.arrivalDate)}`}
                     </Muted>
                   </Card>
@@ -217,21 +236,28 @@ export default function Trace() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <BatchCodeTag code={bag.trace.bag.batchCode} className="text-body" />
+                  <BatchCodeTag
+                    code={bag.trace.bag.batchCode}
+                    className="text-body"
+                  />
                   <span className="font-mono text-caption text-text-2">
                     {bag.trace.bag.component.sku}
                   </span>
                 </div>
                 <H3>
                   {bag.trace.bag.component.name}
-                  {bag.trace.bag.component.value ? ` ${bag.trace.bag.component.value}` : ""}
+                  {bag.trace.bag.component.value
+                    ? ` ${bag.trace.bag.component.value}`
+                    : ""}
                 </H3>
                 <Muted className="text-caption text-text-2">
                   {bag.trace.bag.manufacturer
                     ? `Manufacturer: ${bag.trace.bag.manufacturer.name}`
                     : "Manufacturer unknown"}
                   {bag.trace.bag.lotRef ? ` | Lot ${bag.trace.bag.lotRef}` : ""}
-                  {bag.trace.bag.supplier ? ` | Supplier: ${bag.trace.bag.supplier.name}` : ""}
+                  {bag.trace.bag.supplier
+                    ? ` | Supplier: ${bag.trace.bag.supplier.name}`
+                    : ""}
                   {` | Arrived ${formatDate(bag.trace.bag.arrivalDate)}`}
                 </Muted>
               </div>
@@ -259,17 +285,20 @@ export default function Trace() {
             </div>
           </Card>
 
-          <Alert variant={bag.trace.subBatches.length > 0 ? "warning" : "default"}>
+          <Alert
+            variant={bag.trace.subBatches.length > 0 ? "warning" : "default"}
+          >
             {bag.trace.subBatches.length > 0 ? <TriangleAlert /> : null}
             <AlertTitle>
               {bag.trace.subBatches.length} affected unit block(s) —{" "}
-              {bag.trace.affectedUnits.toLocaleString()} units built from this bag
+              {bag.trace.affectedUnits.toLocaleString()} units built from this
+              batch
             </AlertTitle>
             <AlertDescription>
               <P>
                 {bag.trace.subBatches.length === 0
-                  ? "Nothing has been built from this bag yet."
-                  : "Every unit in these blocks carries a part from this bag."}
+                  ? "Nothing has been built from this batch yet."
+                  : "Every unit in these blocks carries a part from this batch."}
               </P>
             </AlertDescription>
           </Alert>
@@ -280,7 +309,7 @@ export default function Trace() {
               <Card className="items-center py-8 text-center">
                 <Muted className="inline-flex items-center gap-1.5">
                   <PackageSearch className="size-4" aria-hidden />
-                  This bag has not been used in production yet.
+                  This batch has not been used in production yet.
                 </Muted>
               </Card>
             ) : (
@@ -309,7 +338,8 @@ export default function Trace() {
                         </div>
                       </div>
                       <Muted className="text-caption text-text-3">
-                        Run {block.runCode} | Closed {formatDate(block.closedAt)}
+                        Run {block.runCode} | Closed{" "}
+                        {formatDate(block.closedAt)}
                       </Muted>
                     </Card>
                   </div>
@@ -326,13 +356,16 @@ export default function Trace() {
             <div className="flex items-center gap-2 text-accent">
               <ArrowDownRight className="size-4" aria-hidden />
               <span className="text-body-sm font-semibold text-text-1">
-                Forward recall (Bag to units)
+                Forward recall (Batch to units)
               </span>
             </div>
             <P>
-              Start with a component bag code like{" "}
-              <span className="font-mono text-caption text-text-1">CB-2026-0001</span>{" "}
-              to list every sub-batch and finished unit built from a suspect reel or lot.
+              Start with a component batch code like{" "}
+              <span className="font-mono text-caption text-text-1">
+                CB-2026-0001
+              </span>{" "}
+              to list every sub-batch and finished unit built from a suspect
+              reel or lot.
             </P>
           </Card>
 
@@ -340,13 +373,16 @@ export default function Trace() {
             <div className="flex items-center gap-2 text-info">
               <ArrowUpLeft className="size-4" aria-hidden />
               <span className="text-body-sm font-semibold text-text-1">
-                Backward provenance (Unit to bags)
+                Backward provenance (Unit to batches)
               </span>
             </div>
             <P>
               Start with a unit block ID like{" "}
-              <span className="font-mono text-caption text-text-1">PB-2026-0001-A</span>{" "}
-              to inspect every supplier, manufacturer, lot number, and bag drawn into that build.
+              <span className="font-mono text-caption text-text-1">
+                PB-2026-0001-A
+              </span>{" "}
+              to inspect every supplier, manufacturer, lot number, and batch
+              drawn into that build.
             </P>
           </Card>
         </div>

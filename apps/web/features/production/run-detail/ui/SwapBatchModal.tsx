@@ -76,7 +76,7 @@ function SwapBatchForm({
       isOpen
       onClose={onClose}
       title="Swap an empty batch"
-      subtitle="Pick a replacement bag for each component that ran out."
+      subtitle="Pick a replacement batch for each component that ran out."
       className="sm:max-w-[640px]"
       cancelText="Cancel"
       confirmText={isSwapping ? "Swapping…" : "Swap batches"}
@@ -119,8 +119,8 @@ function SwapBatchForm({
                     bags.isLoading
                       ? "Loading…"
                       : options.length === 0
-                        ? "No other bags with stock"
-                        : "Pick a bag"
+                        ? "No other batches with stock"
+                        : "Pick a batch"
                   }
                   options={options.map((bag) => ({
                     value: bag.id,

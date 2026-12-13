@@ -7,7 +7,9 @@ import type { ApiResponse, Paged, QueryOptions } from "@/shared/api/types";
 import type {
   AdjustBatchValues,
   ComponentBatch,
-  CreateComponentBatchValues,
+  ReceivedShipment,
+  ReceiveShipmentValues,
+  UpdateComponentBatchValues,
 } from "../model/component-batch.schema";
 
 export async function getComponentBatchesAction(query?: QueryOptions) {
@@ -30,15 +32,28 @@ export async function getComponentBatchesAction(query?: QueryOptions) {
   }, "Could not load component batches");
 }
 
-/** Logs one physical bag into inventory. Returns it so the label can print. */
-export async function createComponentBatchAction(values: CreateComponentBatchValues) {
+/** Receives a shipment. Returns its batches so the labels can print. */
+export async function receiveShipmentAction(values: ReceiveShipmentValues) {
   return withSafeAction(async () => {
-    const response = await apiClient<ApiResponse<{ batch: ComponentBatch }>>(
-      "/component-batches",
+    const response = await apiClient<ApiResponse<{ shipment: ReceivedShipment }>>(
+      "/component-batches/shipments",
       { method: "POST", body: values },
     );
+    return response.data.shipment;
+  }, "Could not add that shipment to inventory");
+}
+
+export async function updateComponentBatchAction({
+  id,
+  ...body
+}: UpdateComponentBatchValues & { id: string }) {
+  return withSafeAction(async () => {
+    const response = await apiClient<ApiResponse<{ batch: ComponentBatch }>>(
+      `/component-batches/${id}`,
+      { method: "PATCH", body },
+    );
     return response.data.batch;
-  }, "Could not add that bag to inventory");
+  }, "Could not move the batch");
 }
 
 export async function getComponentBatchByIdAction(id: string) {

@@ -1,1 +1,1 @@
-export { AddBatchForm } from "./ui/AddBatchForm";
+export { ReceiveShipmentForm } from "./ui/ReceiveShipmentForm";

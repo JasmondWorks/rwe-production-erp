@@ -8,4 +8,5 @@ export type {
   CreateCategoryBody as CreateCategoryValues,
   UpdateCategoryBody as UpdateCategoryValues,
   CategoryResponse as Category,
+  CategoryField,
 } from "@erp/contracts";

@@ -47,14 +47,16 @@ export default function Dashboard() {
             ? `Signed in as ${user.name} (${ROLE_LABELS[role]})`
             : undefined
         }
-        badge={role ? <Badge variant="secondary">{ROLE_LABELS[role]}</Badge> : null}
+        badge={
+          role ? <Badge variant="secondary">{ROLE_LABELS[role]}</Badge> : null
+        }
         actions={
           <>
             {canAddBag ? (
               <Button variant="secondary" size="sm" asChild>
                 <Link href={`${ROUTES.INVENTORY}/new`}>
                   <Plus />
-                  Log bag
+                  Receive shipment
                 </Link>
               </Button>
             ) : null}
@@ -93,7 +95,9 @@ export default function Dashboard() {
           {summary.activeRuns.items.some((run) => run.exhaustedSources > 0) ? (
             <Alert variant="warning">
               <ArrowRightLeft />
-              <AlertTitle>A production run is waiting on a batch swap</AlertTitle>
+              <AlertTitle>
+                A production run is waiting on a batch swap
+              </AlertTitle>
               <AlertDescription>
                 {summary.activeRuns.items
                   .filter((run) => run.exhaustedSources > 0)
@@ -114,8 +118,12 @@ export default function Dashboard() {
             <Card className="gap-3 border-0 bg-card-fill p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="text-caption font-medium text-text-2">Low stock</span>
-                  <p className="text-[12px] text-text-3">At or below reorder level</p>
+                  <span className="text-caption font-medium text-text-2">
+                    Low stock
+                  </span>
+                  <p className="text-[12px] text-text-3">
+                    At or below reorder level
+                  </p>
                 </div>
                 <span
                   className={cn(
@@ -153,8 +161,12 @@ export default function Dashboard() {
             <Card className="gap-3 border-0 bg-card-fill p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="text-caption font-medium text-text-2">Runs in progress</span>
-                  <p className="text-[12px] text-text-3">Active assembly batches</p>
+                  <span className="text-caption font-medium text-text-2">
+                    Runs in progress
+                  </span>
+                  <p className="text-[12px] text-text-3">
+                    Active assembly batches
+                  </p>
                 </div>
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-info-tint text-info">
                   <Factory className="size-4" aria-hidden />
@@ -176,8 +188,12 @@ export default function Dashboard() {
             <Card className="gap-3 border-0 bg-card-fill p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="text-caption font-medium text-text-2">Finished goods</span>
-                  <p className="text-[12px] text-text-3">Units ready in stock</p>
+                  <span className="text-caption font-medium text-text-2">
+                    Finished goods
+                  </span>
+                  <p className="text-[12px] text-text-3">
+                    Units ready in stock
+                  </p>
                 </div>
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-success-tint text-success">
                   <PackageCheck className="size-4" aria-hidden />
@@ -199,8 +215,12 @@ export default function Dashboard() {
             <Card className="gap-3 border-0 bg-card-fill p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="text-caption font-medium text-text-2">Recent arrivals</span>
-                  <p className="text-[12px] text-text-3">Latest logged bags</p>
+                  <span className="text-caption font-medium text-text-2">
+                    Recent arrivals
+                  </span>
+                  <p className="text-[12px] text-text-3">
+                    Latest logged batches
+                  </p>
                 </div>
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-tint text-accent">
                   <Boxes className="size-4" aria-hidden />
@@ -214,7 +234,7 @@ export default function Dashboard() {
                   href={ROUTES.INVENTORY}
                   className="text-caption font-medium text-text-3 transition-colors hover:text-accent"
                 >
-                  All bags
+                  All batches
                 </Link>
               </div>
             </Card>
@@ -242,13 +262,16 @@ export default function Dashboard() {
                       key={item.componentId}
                       className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3 text-body-sm"
                     >
-                      <span className="font-mono text-caption text-text-2">{item.sku}</span>
+                      <span className="font-mono text-caption text-text-2">
+                        {item.sku}
+                      </span>
                       <span className="min-w-0 font-medium text-text-1">
                         {item.name}
                         {item.value ? ` ${item.value}` : ""}
                       </span>
                       <span className="numeric ml-auto text-caption text-text-2">
-                        {item.onHand.toLocaleString()} / {item.reorderLevel.toLocaleString()}
+                        {item.onHand.toLocaleString()} /{" "}
+                        {item.reorderLevel.toLocaleString()}
                       </span>
                       <Badge variant="warning">
                         <TriangleAlert />
@@ -289,8 +312,10 @@ export default function Dashboard() {
                         {run.productSku}
                       </span>
                       <span className="numeric ml-auto text-text-2">
-                        <span className="font-medium text-text-1">{run.goodSoFar}</span> /{" "}
-                        {run.plannedQty}
+                        <span className="font-medium text-text-1">
+                          {run.goodSoFar}
+                        </span>{" "}
+                        / {run.plannedQty}
                       </span>
                       {run.exhaustedSources > 0 ? (
                         <Badge variant="warning">needs swap</Badge>
@@ -310,12 +335,12 @@ export default function Dashboard() {
                   href={ROUTES.INVENTORY}
                   className="text-caption font-medium text-accent underline-offset-4 hover:underline"
                 >
-                  All bags
+                  All batches
                 </Link>
               </div>
               {summary.recentIntake.length === 0 ? (
                 <div className="px-5 py-8 text-center">
-                  <Muted>No component bags logged yet.</Muted>
+                  <Muted>No component batches logged yet.</Muted>
                 </div>
               ) : (
                 <div className="divide-y divide-card-line">
@@ -372,8 +397,12 @@ export default function Dashboard() {
                       key={row.productId}
                       className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3 text-body-sm"
                     >
-                      <span className="font-mono text-caption text-text-2">{row.sku}</span>
-                      <span className="font-medium text-text-1">{row.name}</span>
+                      <span className="font-mono text-caption text-text-2">
+                        {row.sku}
+                      </span>
+                      <span className="font-medium text-text-1">
+                        {row.name}
+                      </span>
                       <div className="ml-auto text-right">
                         <span className="numeric block font-medium text-text-1">
                           {row.onHand.toLocaleString()}

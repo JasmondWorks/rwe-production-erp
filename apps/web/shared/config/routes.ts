@@ -29,7 +29,7 @@ export type Route = (typeof ROUTES)[keyof typeof ROUTES];
  * here instead.
  */
 export const INVENTORY_TABS = {
-  BAGS: ROUTES.INVENTORY,
+  BATCHES: ROUTES.INVENTORY,
   COMPONENTS: `${ROUTES.INVENTORY}?tab=components`,
   CATEGORIES: `${ROUTES.INVENTORY}?tab=categories`,
 } as const;

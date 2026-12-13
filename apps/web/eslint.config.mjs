@@ -1,6 +1,10 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import { createRequire } from "module";
+
+var require = createRequire(import.meta.url);
+var module = { exports: {} };
 
 /**
  * Feature-Sliced Design layer boundaries.
@@ -41,7 +45,13 @@ const eslintConfig = defineConfig([
     files: ["shared/**/*.{ts,tsx}"],
     ...upwardImports([
       {
-        group: ["@/app/*", "@/views/*", "@/widgets/*", "@/features/*", "@/entities/*"],
+        group: [
+          "@/app/*",
+          "@/views/*",
+          "@/widgets/*",
+          "@/features/*",
+          "@/entities/*",
+        ],
         message:
           "shared/ may not import from any other layer. Keep it dependency-free.",
       },
@@ -111,7 +121,13 @@ const eslintConfig = defineConfig([
         {
           patterns: [
             {
-              group: ["zustand", "zustand/*", "@/shared/api/*", "@/entities/*", "@/features/*"],
+              group: [
+                "zustand",
+                "zustand/*",
+                "@/shared/api/*",
+                "@/entities/*",
+                "@/features/*",
+              ],
               message:
                 "shared/ui/ is props-only — no store reads, no API calls.",
             },
@@ -123,7 +139,13 @@ const eslintConfig = defineConfig([
 
   {
     // Modal is the single entry point; dialog.tsx is internal to it.
-    files: ["features/**/*.{ts,tsx}", "widgets/**/*.{ts,tsx}", "views/**/*.{ts,tsx}", "entities/**/*.{ts,tsx}", "app/**/*.{ts,tsx}"],
+    files: [
+      "features/**/*.{ts,tsx}",
+      "widgets/**/*.{ts,tsx}",
+      "views/**/*.{ts,tsx}",
+      "entities/**/*.{ts,tsx}",
+      "app/**/*.{ts,tsx}",
+    ],
     rules: {
       "no-restricted-imports": [
         "error",
