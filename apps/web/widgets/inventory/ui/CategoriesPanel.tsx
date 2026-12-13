@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import {
@@ -20,12 +20,22 @@ import {
   useMasterDataQuery,
 } from "@/widgets/master-data";
 
+import { CategoryFieldsEditor } from "./CategoryFieldsEditor";
+
 const columns: readonly TableColumn<Category>[] = [
   { key: "name", header: "Category", cell: (row) => row.name },
   {
     key: "description",
     header: "Description",
     cell: (row) => row.description ?? <span className="text-text-3">—</span>,
+  },
+  {
+    key: "fields",
+    header: "Component fields",
+    cell: (row) =>
+      row.fields.map((field) => field.label).join(", ") || (
+        <span className="text-text-3">—</span>
+      ),
   },
   {
     key: "componentCount",
@@ -48,7 +58,7 @@ export function CategoriesPanel() {
 
   const form = useForm<CreateCategoryValues>({
     resolver: zodResolver(createCategorySchema),
-    defaultValues: { name: "" },
+    defaultValues: { name: "", fields: [] },
   });
 
   useEffect(() => {
@@ -57,8 +67,9 @@ export function CategoriesPanel() {
         ? {
             name: modal.editing.name,
             description: modal.editing.description ?? undefined,
+            fields: modal.editing.fields,
           }
-        : { name: "" },
+        : { name: "", fields: [] },
     );
   }, [modal.editing, form]);
 
@@ -121,6 +132,21 @@ export function CategoriesPanel() {
             type="textarea"
             error={form.formState.errors.description?.message}
             {...form.register("description")}
+          />
+          <Controller
+            control={form.control}
+            name="fields"
+            render={({ field, fieldState }) => (
+              <CategoryFieldsEditor
+                value={field.value ?? []}
+                onChange={field.onChange}
+                error={
+                  fieldState.error
+                    ? "Every field needs its own name, and every list needs a choice."
+                    : undefined
+                }
+              />
+            )}
           />
         </>
       }

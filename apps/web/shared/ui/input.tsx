@@ -37,8 +37,10 @@ export interface InputOption {
   labelClassName?: string;
 }
 
-export interface InputProps
-  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "value"> {
+export interface InputProps extends Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "value"
+> {
   label?: string;
   iconLeft?: React.ReactNode;
   iconRight?: React.ReactNode;
@@ -50,9 +52,11 @@ export interface InputProps
   value?: string | number | readonly string[] | boolean;
 }
 
+// Controls are 16px (text-body) at every width: iOS zooms the page in when a
+// smaller field takes focus.
 const CONTROL_ROW = cn(
   "flex h-10 w-full items-center gap-2 rounded-lg border border-card-line bg-base px-3",
-  "text-body-sm text-text-1 transition-colors hover:border-card-line-strong",
+  "text-body text-text-1 transition-colors hover:border-card-line-strong",
   "focus-within:border-accent-border focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring",
   "has-disabled:cursor-not-allowed has-disabled:opacity-50",
   "aria-invalid:border-destructive",
@@ -95,7 +99,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     // ---- textarea ------------------------------------------------------
     if (type === "textarea") {
       return (
-        <div className={cn("grid w-full items-center gap-1.5", wrapperClassName)}>
+        <div
+          className={cn("grid w-full items-center gap-1.5", wrapperClassName)}
+        >
           {label ? <Label htmlFor={inputId}>{label}</Label> : null}
           <textarea
             id={inputId}
@@ -104,12 +110,14 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             rows={4}
             value={value as string | undefined}
             onChange={(event) => {
-              onChange?.(event as unknown as React.ChangeEvent<HTMLInputElement>);
+              onChange?.(
+                event as unknown as React.ChangeEvent<HTMLInputElement>,
+              );
               onValueChange?.(event.target.value);
             }}
             className={cn(
               "w-full rounded-lg border border-card-line bg-base px-3 py-2",
-              "text-body-sm text-text-1 placeholder:text-text-3 outline-none transition-colors hover:border-card-line-strong",
+              "text-body text-text-1 placeholder:text-text-3 outline-none transition-colors hover:border-card-line-strong",
               "focus-within:border-accent-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               "disabled:cursor-not-allowed disabled:opacity-50",
               "aria-invalid:border-destructive",
@@ -126,7 +134,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       const selected = options?.find((option) => option.value === value);
 
       return (
-        <div className={cn("grid w-full items-center gap-1.5", wrapperClassName)}>
+        <div
+          className={cn("grid w-full items-center gap-1.5", wrapperClassName)}
+        >
           {label ? <Label htmlFor={inputId}>{label}</Label> : null}
           <Select
             value={value === undefined ? undefined : String(value)}
@@ -135,11 +145,19 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             onValueChange={(next) => {
               onValueChange?.(next);
               // register() callers receive the raw string, not an event.
-              onChange?.(next as unknown as React.ChangeEvent<HTMLInputElement>);
+              onChange?.(
+                next as unknown as React.ChangeEvent<HTMLInputElement>,
+              );
             }}
           >
-            <SelectTrigger id={inputId} className={className} aria-invalid={props["aria-invalid"]}>
-              {iconLeft ? <span className="text-text-3">{iconLeft}</span> : null}
+            <SelectTrigger
+              id={inputId}
+              className={className}
+              aria-invalid={props["aria-invalid"]}
+            >
+              {iconLeft ? (
+                <span className="text-text-3">{iconLeft}</span>
+              ) : null}
               {/* The label is passed explicitly: SelectValue otherwise resolves
                   it from portalled items that are unmounted on the server, so a
                   pre-filled select renders blank in server HTML. */}
@@ -202,9 +220,16 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               return (
                 <div
                   key={option.value}
-                  className={cn("flex items-start gap-2", option.containerClassName)}
+                  className={cn(
+                    "flex items-start gap-2",
+                    option.containerClassName,
+                  )}
                 >
-                  <RadioGroupItem value={option.value} id={optionId} className="mt-0.5" />
+                  <RadioGroupItem
+                    value={option.value}
+                    id={optionId}
+                    className="mt-0.5"
+                  />
                   <div className="grid gap-0.5">
                     <Label
                       htmlFor={optionId}
@@ -213,7 +238,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
                       {option.label}
                     </Label>
                     {option.description ? (
-                      <span className="text-caption text-text-3">{option.description}</span>
+                      <span className="text-caption text-text-3">
+                        {option.description}
+                      </span>
                     ) : null}
                   </div>
                 </div>
@@ -255,7 +282,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const isPassword = type === "password";
     const resolvedType = isPassword && showPassword ? "text" : type;
 
-    const left = iconLeft ?? (type === "email" ? <Mail className="size-4" /> : undefined);
+    const left =
+      iconLeft ?? (type === "email" ? <Mail className="size-4" /> : undefined);
     const right =
       iconRight ??
       (isPassword ? (
@@ -265,14 +293,20 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           aria-label={showPassword ? "Hide password" : "Show password"}
           className="text-text-3 transition-colors hover:text-text-1"
         >
-          {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+          {showPassword ? (
+            <EyeOff className="size-4" />
+          ) : (
+            <Eye className="size-4" />
+          )}
         </button>
       ) : undefined);
 
     return (
       <div className={cn("grid w-full items-center gap-1.5", wrapperClassName)}>
         {label ? <Label htmlFor={inputId}>{label}</Label> : null}
-        <div className={cn(CONTROL_ROW, type === "number" && "numeric", className)}>
+        <div
+          className={cn(CONTROL_ROW, type === "number" && "numeric", className)}
+        >
           {left ? <span className="shrink-0 text-text-3">{left}</span> : null}
           <input
             ref={ref}
@@ -350,10 +384,14 @@ function ComboboxBranch({
   const matches = React.useMemo(() => {
     const needle = text.trim().toLowerCase();
     if (!needle) return options;
-    return options.filter((option) => option.label.toLowerCase().includes(needle));
+    return options.filter((option) =>
+      option.label.toLowerCase().includes(needle),
+    );
   }, [options, text]);
 
-  const exact = matches.some((option) => option.label.toLowerCase() === text.trim().toLowerCase());
+  const exact = matches.some(
+    (option) => option.label.toLowerCase() === text.trim().toLowerCase(),
+  );
   const isNew = text.trim().length > 0 && !exact;
 
   const emit = (next: string) => {
@@ -446,11 +484,16 @@ function ComboboxBranch({
                   onMouseEnter={() => setActive(index)}
                   className={cn(
                     "flex w-full items-center gap-2 px-3 py-2 text-left text-body-sm",
-                    index === active ? "bg-card-fill text-text-1" : "text-text-2",
+                    index === active
+                      ? "bg-card-fill text-text-1"
+                      : "text-text-2",
                   )}
                 >
                   {option.value === value ? (
-                    <Check className="size-3.5 shrink-0 text-accent" aria-hidden />
+                    <Check
+                      className="size-3.5 shrink-0 text-accent"
+                      aria-hidden
+                    />
                   ) : (
                     <span className="size-3.5 shrink-0" />
                   )}
@@ -466,13 +509,15 @@ function ComboboxBranch({
                   matches.length > 0 && "border-t border-card-line",
                 )}
               >
-                <span className="text-accent">&ldquo;{text.trim()}&rdquo;</span> will be
-                added as a new entry
+                <span className="text-accent">&ldquo;{text.trim()}&rdquo;</span>{" "}
+                will be added as a new entry
               </li>
             ) : null}
 
             {matches.length === 0 && !isNew ? (
-              <li className="px-3 py-2 text-caption text-text-3">Nothing to pick yet</li>
+              <li className="px-3 py-2 text-caption text-text-3">
+                Nothing to pick yet
+              </li>
             ) : null}
           </ul>
         ) : null}

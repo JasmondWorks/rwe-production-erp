@@ -33,13 +33,14 @@ export default function PartsSources() {
 
   const [tab, setTab] = useQueryState("tab", { defaultValue: fallback });
   const requested: Tab = TABS.includes(tab as Tab) ? (tab as Tab) : fallback;
-  const active: Tab = requested === "suppliers" && !canSeeSuppliers ? "manufacturers" : requested;
+  const active: Tab =
+    requested === "suppliers" && !canSeeSuppliers ? "manufacturers" : requested;
 
   return (
     <section className="flex flex-col gap-6">
       <PageHeader
         title="Parts Sources"
-        description="Who made a part, and who sold it to you — recorded on every bag so a finished unit traces back to both."
+        description="Who made a part, and who sold it to you — recorded on every batch so a finished unit traces back to both."
       />
 
       <Tabs
@@ -62,7 +63,9 @@ export default function PartsSources() {
         {/* Mounted only while selected: each panel owns its own query and URL
             state, and two live copies would fight over the same params. */}
         <TabsContent value="suppliers">
-          {active === "suppliers" && canSeeSuppliers ? <SuppliersPanel /> : null}
+          {active === "suppliers" && canSeeSuppliers ? (
+            <SuppliersPanel />
+          ) : null}
         </TabsContent>
         <TabsContent value="manufacturers">
           {active === "manufacturers" ? <ManufacturersPanel /> : null}

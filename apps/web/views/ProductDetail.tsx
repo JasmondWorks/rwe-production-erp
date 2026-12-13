@@ -73,7 +73,9 @@ export default function ProductDetail({
   }
 
   if (isError || !product) {
-    return <ErrorStateAlert title="Could not load this product" message={error} />;
+    return (
+      <ErrorStateAlert title="Could not load this product" message={error} />
+    );
   }
 
   return (
@@ -84,19 +86,21 @@ export default function ProductDetail({
         title={product.sku}
         titleClassName="font-mono tracking-tight"
         description={product.name}
-        badge={product.isActive ? null : <Badge variant="secondary">Inactive</Badge>}
+        badge={
+          product.isActive ? null : <Badge variant="secondary">Inactive</Badge>
+        }
       />
 
       <Card className="gap-1.5 border-l-4 border-l-accent p-5">
         <span className="text-caption font-medium text-text-2">
-          Buildable from total stock across every bag (advisory only)
+          Buildable from total stock across every batch (advisory only)
         </span>
         <span className="numeric text-[28px] font-bold leading-tight tracking-tight text-text-1">
           {product.buildableUnits ?? "—"}
         </span>
         <Muted>
-          A production run draws from one chosen bag per component, so the number
-          a run can actually reach may be lower.
+          A production run draws from one chosen batch per component, so the
+          number a run can actually reach may be lower.
         </Muted>
       </Card>
 

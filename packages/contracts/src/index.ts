@@ -36,6 +36,8 @@ export {
   updateCategoryBody,
   listCategoriesQuery,
   categoryResponse,
+  categoryField,
+  type CategoryField,
   type CreateCategoryBody,
   type UpdateCategoryBody,
   type ListCategoriesQuery,
@@ -69,6 +71,8 @@ export {
   updateComponentBody,
   listComponentsQuery,
   componentResponse,
+  mountingType,
+  type MountingType,
   type CreateComponentBody,
   type UpdateComponentBody,
   type ListComponentsQuery,
@@ -91,13 +95,17 @@ export {
 } from './modules/products/dtos/index.js';
 
 export {
-  createComponentBatchBody,
+  receiveShipmentBody,
+  updateComponentBatchBody,
+  receivedShipmentResponse,
   listComponentBatchesQuery,
   adjustBatchBody,
   adjustmentReason,
   componentBatchResponse,
   codeParam,
-  type CreateComponentBatchBody,
+  type ReceiveShipmentBody,
+  type UpdateComponentBatchBody,
+  type ReceivedShipmentResponse,
   type ListComponentBatchesQuery,
   type AdjustBatchBody,
   type ComponentBatchResponse,
@@ -135,6 +143,15 @@ export {
 } from './modules/trace/dtos/index.js';
 
 export {
+  storageArea,
+  listStorageQuery,
+  rackResponse,
+  type StorageArea,
+  type ListStorageQuery,
+  type RackResponse,
+} from './modules/storage/dtos/index.js';
+
+export {
   dashboardResponse,
   type DashboardResponse,
 } from './modules/dashboard/dtos/index.js';
@@ -150,6 +167,7 @@ export {
   roleEnum,
   pageQuery,
   partyRef,
+  isNestedPlacement,
   sortDir,
   type PartyRef,
   type Role,

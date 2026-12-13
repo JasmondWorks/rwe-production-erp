@@ -9,16 +9,52 @@ import {
   pageQuery,
   sortDir,
   text,
+  uniqueBy,
 } from '../../../shared/schemas.js';
 
+/**
+ * One extra input a category asks for when a component is added to it —
+ * "Tolerance" on resistors, "Voltage rating" on capacitors.
+ *
+ * `key` is what the component's value is stored under, so it never changes
+ * once created; renaming a field only changes its `label`.
+ */
+export const categoryField = z
+  .object({
+    key: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
+    label: text(60),
+    type: z.enum(['text', 'number', 'select']),
+    /** Shown after the value: "V", "W", "%". */
+    unit: optionalText(12),
+    /** The choices, when `type` is "select". */
+    options: z.array(text(60)).max(40).optional(),
+    required: z.boolean(),
+  })
+  .strict()
+  .refine((f) => f.type !== 'select' || (f.options?.length ?? 0) > 0, {
+    path: ['options'],
+    message: 'A list field needs at least one choice',
+  });
+
+const categoryFields = z
+  .array(categoryField)
+  .max(20)
+  .refine(uniqueBy((f: CategoryField) => f.key), 'Field keys must be unique')
+  .refine(uniqueBy((f: CategoryField) => f.label.toLowerCase()), 'Two fields share a name');
+
 export const createCategoryBody = z
-  .object({ name: text(120), description: optionalText(500) })
+  .object({
+    name: text(120),
+    description: optionalText(500),
+    fields: categoryFields.optional(),
+  })
   .strict();
 
 export const updateCategoryBody = z
   .object({
     name: text(120).optional(),
     description: optionalText(500),
+    fields: categoryFields.optional(),
     isActive: z.boolean().optional(),
   })
   .strict()
@@ -35,6 +71,8 @@ export const categoryResponse = z.object({
   id,
   name: z.string(),
   description: z.string().nullable(),
+  /** Extra inputs the add-component form shows for this category. */
+  fields: z.array(categoryField),
   isActive: z.boolean(),
   /** How many components sit under this category. */
   componentCount: z.number(),
@@ -42,6 +80,7 @@ export const categoryResponse = z.object({
   updatedAt: dt,
 });
 
+export type CategoryField = z.infer<typeof categoryField>;
 export type CreateCategoryBody = z.infer<typeof createCategoryBody>;
 export type UpdateCategoryBody = z.infer<typeof updateCategoryBody>;
 export type ListCategoriesQuery = z.infer<typeof listCategoriesQuery>;
