@@ -60,6 +60,6 @@
     "vitest": "^5.1.2"
   },
   "exports": {
-    ".": "./src/app.ts"
+    ".": "./src/index.ts"
   }
 }
