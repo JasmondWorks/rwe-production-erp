@@ -29,8 +29,11 @@ services:
       pnpm --filter @erp/api run db:deploy
     startCommand: pnpm --filter @erp/api run start
 
-    # Reports the process is up *and* that the database answers (BFR-12).
-    healthCheckPath: /health
+    # Liveness, not readiness. A failed health check makes Render restart the
+    # instance, and /health reports 503 whenever the database is unreachable —
+    # pointing there would restart a healthy process over a Neon blip. Watch
+    # /health in monitoring instead.
+    healthCheckPath: /health/live
 
     envVars:
       - key: NODE_VERSION
