@@ -16,6 +16,11 @@ services:
     # workspace and @erp/contracts is a workspace dependency, so installing
     # from inside apps/api would not resolve it.
     #
+    # No `corepack enable`: pnpm is already on PATH in the Render image as a
+    # corepack shim, and enabling tries to rewrite /usr/bin/pnpm on a
+    # read-only filesystem. The shim reads packageManager from the root
+    # package.json and fetches that exact pnpm version itself.
+    #
     # --prod=false is explicit rather than assumed. NODE_ENV is production
     # below, and a production install would drop typescript and prisma, which
     # the build needs.
@@ -23,7 +28,6 @@ services:
     # Migrations run after the build, so a compile error fails the deploy
     # without having already altered the database.
     buildCommand: >-
-      corepack enable &&
       pnpm install --frozen-lockfile --prod=false &&
       pnpm --filter @erp/api run build &&
       pnpm --filter @erp/api run db:deploy
@@ -36,8 +40,16 @@ services:
     healthCheckPath: /health/live
 
     envVars:
+      # Also pinned in .node-version, which applies even when this blueprint
+      # does not — engines ">=22" otherwise resolves to Node 26, which is
+      # outside Prisma 7's supported range (20.19+, 22.12+, 24).
       - key: NODE_VERSION
         value: "22"
+
+      # The pnpm shim is corepack; without this it prompts before downloading
+      # the pinned version and the build hangs.
+      - key: COREPACK_ENABLE_DOWNLOAD_PROMPT
+        value: "0"
       - key: NODE_ENV
         value: production
       - key: LOG_LEVEL
