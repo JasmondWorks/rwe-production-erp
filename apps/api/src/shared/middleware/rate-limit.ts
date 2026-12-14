@@ -1,4 +1,8 @@
-import rateLimit, { ipKeyGenerator, type Options } from 'express-rate-limit';
+// Named import, not the default: express-rate-limit is a dual ESM/CJS package
+// and how its default export is modelled depends on which of its three
+// declaration files the compiler picks. `rateLimit` is the same function and
+// resolves identically under both. Same reason as the helmet note in app.ts.
+import { ipKeyGenerator, rateLimit, type Options } from 'express-rate-limit';
 
 import { isTest } from '../../config/env.js';
 
