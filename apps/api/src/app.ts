@@ -1,9 +1,6 @@
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
-import express, { type Express } from 'express';
-// helmet ships dual ESM/CJS types. Under the CJS resolution Vercel's builder
-// uses, the default import models the whole module.exports object and is not
-// callable; the namespace's `default` is the middleware factory under both.
+import express, { type Express, type RequestHandler } from 'express';
 import * as helmetModule from 'helmet';
 import { pinoHttp } from 'pino-http';
 
@@ -37,6 +34,17 @@ import { usersRoutes } from './modules/users/users.routes.js';
  * Middleware order matters: a misplaced entry silently fails to apply to the
  * requests you think it does.
  */
+/**
+ * helmet ships dual ESM/CJS types with no `types` condition in its exports, so
+ * how the default import is modelled depends on the compiler options in play —
+ * Vercel's builder typechecks with its own, and there `helmet` and
+ * `helmetModule.default` both come back as the module namespace rather than the
+ * middleware factory ("has no call signatures"). At runtime under real ESM
+ * `default` IS the factory, so the shape is asserted here rather than inferred.
+ */
+const helmet = (helmetModule as unknown as { default: () => RequestHandler })
+  .default;
+
 export function createApp(): Express {
   const app = express();
 
@@ -53,7 +61,7 @@ export function createApp(): Express {
   );
 
   // 3. security headers
-  app.use(helmetModule.default());
+  app.use(helmet());
 
   // 4. CORS in development only — production is same-origin via the Next rewrite
   if (!isProduction) {
