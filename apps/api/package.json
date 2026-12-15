@@ -9,6 +9,7 @@
     "prebuild": "pnpm --filter @erp/contracts run build && prisma generate",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
+    "pretypecheck": "pnpm --filter @erp/contracts run build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "test": "vitest run",

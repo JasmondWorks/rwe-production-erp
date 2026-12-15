@@ -19,6 +19,9 @@
     "db:migrate": "pnpm --filter @erp/api run db:migrate",
     "db:seed": "pnpm --filter @erp/api run db:seed",
     "db:seed:components": "pnpm --filter @erp/api run db:seed:components",
+    "scan": "node scripts/check-injection.mjs --all",
+    "scan:baseline": "node scripts/check-injection.mjs --baseline",
+    "scan:test": "node scripts/check-injection.test.mjs",
     "build:contracts": "pnpm --filter @erp/contracts run build",
     "postinstall": "pnpm --filter @erp/contracts run build || true"
   }
