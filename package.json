@@ -6,10 +6,10 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "node init && pnpm -r --parallel run dev",
-    "dev:api": "node init && pnpm --filter @erp/api run dev",
-    "dev:web": "node init && pnpm --filter @erp/web run dev",
-    "build": "node init && pnpm -r run build",
+    "dev": "pnpm -r --parallel run dev",
+    "dev:api": "pnpm --filter @erp/api run dev",
+    "dev:web": "pnpm --filter @erp/web run dev",
+    "build": "pnpm -r run build",
     "typecheck": "pnpm -r run typecheck",
     "lint": "pnpm -r run lint",
     "check": "pnpm run typecheck && pnpm run lint",
@@ -18,7 +18,7 @@
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @erp/api run db:migrate",
     "db:seed": "pnpm --filter @erp/api run db:seed",
-    "build:contracts": "node init && pnpm --filter @erp/contracts run build",
+    "build:contracts": "pnpm --filter @erp/contracts run build",
     "postinstall": "pnpm --filter @erp/contracts run build || true"
   }
 }

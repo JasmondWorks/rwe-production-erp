@@ -17,8 +17,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "node init && tsc -p tsconfig.json",
-    "dev": "node init && tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
     "clean": "rm -rf dist"
