@@ -26,8 +26,14 @@ export const categoryField = z
     type: z.enum(['text', 'number', 'select']),
     /** Shown after the value: "V", "W", "%". */
     unit: optionalText(12),
-    /** The choices, when `type` is "select". */
-    options: z.array(text(60)).max(40).optional(),
+    /**
+     * The choices, when `type` is "select".
+     *
+     * 60 rather than 40 because the seeded catalogue derives these from its own
+     * values and the diode reverse-voltage ladder already sits at exactly 40 —
+     * one more Zener value would have failed the seed.
+     */
+    options: z.array(text(60)).max(60).optional(),
     required: z.boolean(),
   })
   .strict()

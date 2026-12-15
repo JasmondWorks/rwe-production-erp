@@ -268,7 +268,11 @@ export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }
       // column above it.
       key: `attr:${field.key}`,
       header: field.unit ? `${field.label} (${field.unit})` : field.label,
-      numeric: field.type === "number",
+      // Every category field is a select now, so "is this a number" has to come
+      // from the choices rather than the type. A voltage column still wants to
+      // be right-aligned and tabular.
+      numeric: (field.options?.length ?? 0) > 0 &&
+        (field.options ?? []).every((option) => Number.isFinite(Number(option))),
       cell: (row: Component) => row.attributes[field.key] || dash,
     })),
     // On All, every row's category asks for something different, so a flattened

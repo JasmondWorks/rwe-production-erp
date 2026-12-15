@@ -327,21 +327,18 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               onChange?.(event);
               onValueChange?.(event.target.value);
             }}
-            className={cn(
-              CONTROL_ROW,
-              BARE_INPUT,
-              "h-10 bg-base px-3",
-              left && "pl-9",
-              right && "pr-10",
-              type === "number" && "numeric",
-              className,
-            )}
+            // BARE_INPUT only. CONTROL_ROW owns the border, radius, height
+            // and padding, and it is already on the wrapper — putting it here
+            // too drew a second rounded border inside the first.
+            className={cn(BARE_INPUT, type === "number" && "numeric")}
             {...props}
           />
+          {/* A flex sibling like `left`, not absolutely positioned: the
+              wrapper is a flex row and carries no `relative`, so an absolute
+              child anchored to it would escape to the nearest positioned
+              ancestor. */}
           {right ? (
-            <span className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center justify-center">
-              {right}
-            </span>
+            <span className="flex shrink-0 items-center text-text-3">{right}</span>
           ) : null}
         </div>
       </div>

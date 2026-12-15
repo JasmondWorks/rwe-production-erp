@@ -37,6 +37,17 @@ A component points at its ready-to-use place in the ASSEMBLY_HALL, where one
 bin holds one active component; a batch points at its place in the STORE. The
 API takes and returns names, and `storageService.resolve` creates new ones.
 
+**Category fields are all `select`.** `closeOpenFields` in `catalogue.ts`
+rewrites every `number`/`text` field into a `select` over the values the
+catalogue actually uses, because a free input is how one voltage rating becomes
+"50", "50V" and "50 V". Fields already declared `select` keep their curated
+options — those deliberately include choices no seeded part uses yet. A field
+no component fills stays open, since a select needs at least one option. The
+option cap is 60, not 40: the diode reverse-voltage ladder sits at exactly 40.
+
+Because the type no longer says so, the components table decides numeric
+right-alignment by asking whether every option parses as a number.
+
 **Category fields.** `Category.fields` lists the extra inputs the add-component
 form shows for that category; their values live in `Component.attributes` by
 field key, which never changes once created. SKUs are generated from category,

@@ -192,7 +192,7 @@ const CHIP_RESISTORS_0603 = family(
   RESISTORS_E24,
 );
 
-export const CATALOGUE: CatalogueCategory[] = [
+const CATEGORIES: CatalogueCategory[] = [
   {
     name: 'Resistors',
     description: 'Fixed resistors — thick film chip and through-hole carbon/metal film',
@@ -2030,3 +2030,47 @@ export const CATALOGUE: CatalogueCategory[] = [
     ],
   },
 ];
+
+/**
+ * Closes every open-ended field.
+ *
+ * A category field declared as `number` or `text` renders as a free input on
+ * the add-component form, which is how a catalogue acquires "50", "50V" and
+ * "50 V" as three different voltage ratings for the same part. The values a
+ * field can hold are already known — they are the ones the catalogue uses — so
+ * each becomes a `select` over exactly those.
+ *
+ * Fields already declared `select` keep their curated options: those were
+ * chosen to include values no seeded part happens to use yet, and narrowing
+ * them to what is observed would quietly drop choices.
+ *
+ * A field no component fills stays as it was; a select needs at least one
+ * option, and an empty dropdown is worse than a free input.
+ */
+function closeOpenFields(categories: CatalogueCategory[]): CatalogueCategory[] {
+  return categories.map((category) => ({
+    ...category,
+    fields: category.fields.map((field) => {
+      if (field.type === 'select') return field;
+
+      const values = new Set<string>();
+      for (const component of category.components) {
+        const value = component.attributes?.[field.key];
+        if (value) values.add(value);
+      }
+      if (values.size === 0) return field;
+
+      // Numerically where the values are numbers, so the dropdown reads
+      // 2.4, 3, 3.3, 10 rather than 10, 2.4, 3, 3.3.
+      const options = [...values].sort((a, b) => {
+        const x = Number(a);
+        const y = Number(b);
+        return Number.isFinite(x) && Number.isFinite(y) ? x - y : a.localeCompare(b);
+      });
+
+      return { ...field, type: 'select' as const, options };
+    }),
+  }));
+}
+
+export const CATALOGUE: CatalogueCategory[] = closeOpenFields(CATEGORIES);
