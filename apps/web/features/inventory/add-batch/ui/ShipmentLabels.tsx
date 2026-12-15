@@ -3,16 +3,14 @@
 import { Printer } from "lucide-react";
 
 import {
-  BatchCodeTag,
-  type ComponentBatch,
+  BagLabelCard,
+  bagLabelsOf,
   type ReceivedShipment,
 } from "@/entities/component-batch";
-import { formatPlacement } from "@/shared/lib/placement";
-import { formatDate } from "@/shared/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import Modal from "@/shared/ui/modal";
-import { H3, Muted } from "@/shared/ui/typography";
+import { Muted } from "@/shared/ui/typography";
 
 /**
  * The labels to print — one per bag, every bag of a batch carrying its code.
@@ -31,9 +29,7 @@ export function ShipmentLabels({
   shipment: ReceivedShipment;
   onDismiss: () => void;
 }) {
-  const labels = shipment.batches.flatMap((batch) =>
-    batch.bags.map((qty, index) => ({ batch, qty, number: index + 1 })),
-  );
+  const labels = shipment.batches.flatMap(bagLabelsOf);
 
   return (
     <Modal
@@ -64,50 +60,9 @@ export function ShipmentLabels({
         </div>
 
         {labels.map(({ batch, qty, number }) => (
-          <BagLabel key={`${batch.id}-${number}`} batch={batch} qty={qty} number={number} />
+          <BagLabelCard key={`${batch.id}-${number}`} batch={batch} qty={qty} number={number} />
         ))}
       </div>
     </Modal>
-  );
-}
-
-function BagLabel({
-  batch,
-  qty,
-  number,
-}: {
-  batch: ComponentBatch;
-  qty: number;
-  number: number;
-}) {
-  const facts: [label: string, value: string | null | undefined][] = [
-    ["Qty", `${qty.toLocaleString()} ${batch.component.unit}`],
-    ["Bag", `${number} of ${batch.bags.length}`],
-    ["Made by", batch.manufacturer?.name],
-    ["Bought from", batch.supplier?.name],
-    ["Lot", batch.lotRef],
-    ["Store", formatPlacement(batch)],
-    ["Arrived", formatDate(batch.arrivalDate)],
-  ];
-
-  return (
-    <div className="print-label flex flex-col gap-1 rounded-md border border-card-line-strong bg-card-raised p-4">
-      <BatchCodeTag code={batch.code} className="print-code self-start text-h3" />
-      <span className="font-mono text-caption text-text-2">{batch.component.sku}</span>
-      <H3 className="text-body">
-        {batch.component.name}
-        {batch.component.value ? ` ${batch.component.value}` : ""}
-      </H3>
-      <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-caption text-text-2">
-        {facts.map(([label, value]) =>
-          value ? (
-            <div key={label} className="contents">
-              <dt>{label}</dt>
-              <dd className="numeric text-text-1">{value}</dd>
-            </div>
-          ) : null,
-        )}
-      </dl>
-    </div>
   );
 }

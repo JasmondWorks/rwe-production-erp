@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { useState } from "react";
 import { useQueryState } from "nuqs";
-import { Plus, ScanLine } from "lucide-react";
+import { Plus, Printer, ScanLine } from "lucide-react";
 
 import {
   BatchCodeTag,
@@ -15,6 +15,7 @@ import {
   type ComponentBatch,
 } from "@/entities/component-batch";
 import { PlacementFields } from "@/entities/storage";
+import { ReprintLabelModal } from "@/features/inventory/reprint-label";
 import { useAuth } from "@/shared/auth/AuthProvider";
 import { ROUTES } from "@/shared/config/routes";
 import { formatPlacement } from "@/shared/lib/placement";
@@ -63,6 +64,12 @@ export function BatchesPanel() {
 
   const [adjusting, setAdjusting] = useState<ComponentBatch | null>(null);
   const [moving, setMoving] = useState<ComponentBatch | null>(null);
+  /**
+   * Reprinting is not an admin action: a label falls off a bag and whoever is
+   * at the shelf needs another, so it sits outside the canAdjust gate. It
+   * changes nothing — the row already carries every field the label shows.
+   */
+  const [printing, setPrinting] = useState<ComponentBatch | null>(null);
 
   const columns: readonly TableColumn<ComponentBatch>[] = [
     {
@@ -151,24 +158,33 @@ export function BatchesPanel() {
       cell: (row) =>
         row.isExhausted ? <Badge variant="secondary">Empty</Badge> : <Badge>In stock</Badge>,
     },
-    ...(canAdjust
-      ? [
-          {
-            key: "actions",
-            header: "",
-            cell: (row: ComponentBatch) => (
-              <span className="flex justify-end">
-                <Button variant="ghost" size="sm" onClick={() => setMoving(row)}>
-                  Move
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setAdjusting(row)}>
-                  Adjust
-                </Button>
-              </span>
-            ),
-          } satisfies TableColumn<ComponentBatch>,
-        ]
-      : []),
+    {
+      key: "actions",
+      header: "",
+      cell: (row) => (
+        <span className="flex justify-end">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`Reprint labels for ${row.code}`}
+            onClick={() => setPrinting(row)}
+          >
+            <Printer />
+            Label
+          </Button>
+          {canAdjust ? (
+            <>
+              <Button variant="ghost" size="sm" onClick={() => setMoving(row)}>
+                Move
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setAdjusting(row)}>
+                Adjust
+              </Button>
+            </>
+          ) : null}
+        </span>
+      ),
+    },
   ];
 
   return (
@@ -238,6 +254,10 @@ export function BatchesPanel() {
         <AdjustBatchModal batch={adjusting} onClose={() => setAdjusting(null)} />
       ) : null}
       {moving ? <MoveBatchModal batch={moving} onClose={() => setMoving(null)} /> : null}
+
+      {printing ? (
+        <ReprintLabelModal batch={printing} onClose={() => setPrinting(null)} />
+      ) : null}
     </section>
   );
 }

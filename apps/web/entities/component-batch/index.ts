@@ -9,7 +9,7 @@ export {
 } from "./model/useComponentBatches";
 export { getComponentBatchByCodeAction } from "./api/component-batch.actions";
 export { BatchCodeTag } from "./ui/BatchCodeTag";
-export { BagLabelCard } from "./ui/BagLabelCard";
+export { BagLabelCard, bagLabelsOf } from "./ui/BagLabelCard";
 export {
   adjustBatchSchema,
   adjustmentReason,
