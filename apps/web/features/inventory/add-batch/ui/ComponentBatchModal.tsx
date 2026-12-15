@@ -6,6 +6,7 @@ import { Plus, Trash2 } from "lucide-react";
 import type { Component } from "@/entities/component";
 import { PlacementFields } from "@/entities/storage";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { InputGroup } from "@/shared/ui/input-group";
 import type { InputOption } from "@/shared/ui/input";
@@ -94,6 +95,34 @@ export function ComponentBatchModal({
             error={componentsError ?? undefined}
             helpText="Not listed? Add it on the Components tab first."
           />
+
+          {/* What was actually picked, in words rather than as a code. The
+              combobox collapses to one line once chosen, and a batch logged
+              against the wrong category is only found at the trace. */}
+          {component ? (
+            <dl className="flex flex-col gap-1.5 self-end rounded-md border border-card-line bg-card-fill px-3 py-2 text-caption">
+              <div className="flex items-center gap-2">
+                <dt className="text-text-3">Category</dt>
+                <dd>
+                  <Badge variant="accent">{component.category.name}</Badge>
+                </dd>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-text-2">
+                <dt className="sr-only">Details</dt>
+                <dd>{component.packageType ?? "No package"}</dd>
+                <dd>
+                  {component.mountingType === "SMT"
+                    ? "SMT"
+                    : component.mountingType === "THROUGH_HOLE"
+                      ? "Through hole"
+                      : "Mounting not set"}
+                </dd>
+                <dd className="numeric">
+                  {component.onHand.toLocaleString()} {unit} on hand
+                </dd>
+              </div>
+            </dl>
+          ) : null}
           <PartyField
             label="Manufacturer"
             placeholder="Who made it"

@@ -19,7 +19,8 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "test:unit": "vitest run tests/unit",
-    "db:seed:demo": "tsx prisma/seed-demo.ts"
+    "db:seed:demo": "tsx prisma/seed-demo.ts",
+    "db:seed:components": "tsx prisma/seed-components.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
