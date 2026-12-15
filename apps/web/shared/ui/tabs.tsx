@@ -28,7 +28,7 @@ export function TabsList({ className, ...props }: ComponentProps<typeof TabsPrim
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        "flex w-full items-center gap-1 overflow-x-auto border-b border-card-line",
+        "flex w-full items-center gap-6 overflow-x-auto",
         className,
       )}
       {...props}
@@ -44,7 +44,7 @@ export function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        "relative -mb-px inline-flex shrink-0 cursor-pointer items-center gap-2 border-b-2 border-transparent px-3.5 py-2.5 text-body-sm text-text-2 transition-colors",
+        "relative inline-flex shrink-0 cursor-pointer items-center gap-2 border-b-2 border-transparent py-2.5 text-body-sm text-text-2 transition-colors",
         "hover:text-text-1",
         "data-[state=active]:border-accent data-[state=active]:font-medium data-[state=active]:text-text-1",
         "data-[state=active]:[&_svg]:text-accent",

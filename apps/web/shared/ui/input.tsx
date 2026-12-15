@@ -46,6 +46,12 @@ export interface InputProps extends Omit<
   iconRight?: React.ReactNode;
   wrapperClassName?: string;
   options?: InputOption[];
+  /**
+   * `type="combobox"` only. Whether typing a value not in the list offers to
+   * create it. True for select-or-create party fields (manufacturer, supplier
+   * on intake); false for a picker over master data that can only be chosen.
+   */
+  allowCreate?: boolean;
   onValueChange?: (value: string) => void;
   onCheckedChange?: (checked: boolean | "indeterminate") => void;
   /** Widened so one component can hold a checkbox boolean too. */
@@ -76,6 +82,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     {
       className,
       wrapperClassName,
+      allowCreate,
       type = "text",
       label,
       iconLeft,
@@ -192,6 +199,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           describedBy={props["aria-describedby"]}
           className={className}
           wrapperClassName={wrapperClassName}
+          allowCreate={allowCreate}
           onValueChange={onValueChange}
           onChange={onChange}
         />
@@ -291,12 +299,12 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           type="button"
           onClick={() => setShowPassword((shown) => !shown)}
           aria-label={showPassword ? "Hide password" : "Show password"}
-          className="text-text-3 transition-colors hover:text-text-1"
+          className="flex size-7 cursor-pointer items-center justify-center rounded-md text-text-3 transition-colors hover:text-text-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {showPassword ? (
-            <EyeOff className="size-4" />
+            <EyeOff className="size-4" aria-hidden />
           ) : (
-            <Eye className="size-4" />
+            <Eye className="size-4" aria-hidden />
           )}
         </button>
       ) : undefined);
@@ -319,10 +327,22 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               onChange?.(event);
               onValueChange?.(event.target.value);
             }}
-            className={BARE_INPUT}
+            className={cn(
+              CONTROL_ROW,
+              BARE_INPUT,
+              "h-10 bg-base px-3",
+              left && "pl-9",
+              right && "pr-10",
+              type === "number" && "numeric",
+              className,
+            )}
             {...props}
           />
-          {right ? <span className="shrink-0">{right}</span> : null}
+          {right ? (
+            <span className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center justify-center">
+              {right}
+            </span>
+          ) : null}
         </div>
       </div>
     );
@@ -353,6 +373,7 @@ function ComboboxBranch({
   describedBy,
   className,
   wrapperClassName,
+  allowCreate = true,
   onValueChange,
   onChange,
 }: {
@@ -367,6 +388,7 @@ function ComboboxBranch({
   describedBy?: string;
   className?: string;
   wrapperClassName?: string;
+  allowCreate?: boolean;
   onValueChange?: (value: string) => void;
   onChange?: React.ChangeEventHandler<HTMLInputElement>;
 }) {
@@ -392,7 +414,10 @@ function ComboboxBranch({
   const exact = matches.some(
     (option) => option.label.toLowerCase() === text.trim().toLowerCase(),
   );
-  const isNew = text.trim().length > 0 && !exact;
+  // Only a select-or-create field may offer to create. A plain searchable
+  // picker over master data must say "no match", not promise to add a row it
+  // has no way to create.
+  const isNew = allowCreate && text.trim().length > 0 && !exact;
 
   const emit = (next: string) => {
     onValueChange?.(next);
@@ -516,7 +541,9 @@ function ComboboxBranch({
 
             {matches.length === 0 && !isNew ? (
               <li className="px-3 py-2 text-caption text-text-3">
-                Nothing to pick yet
+                {options.length === 0
+                  ? "Nothing to pick yet"
+                  : `No match for \u201C${text.trim()}\u201D`}
               </li>
             ) : null}
           </ul>

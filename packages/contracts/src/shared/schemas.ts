@@ -18,10 +18,25 @@ export const sku = z
 export const email = z.string().trim().toLowerCase().email().max(255);
 export const roleEnum = z.enum(['ADMIN', 'STORE', 'PRODUCTION']);
 export const boolQuery = z.enum(['true', 'false']).transform((v) => v === 'true');
+/**
+ * The most rows one list request may ask for.
+ *
+ * Exported because the UI needs the same number: a picker that wants "all of
+ * them" has to ask for exactly this, and asking for more is a 400 that renders
+ * as a silently empty dropdown. One constant means the two cannot drift.
+ */
+/**
+ * The API's hard page cap, and therefore the most a picker may ask for.
+ * Raised from 100 to 500 because six pickers load a whole list at once and
+ * were failing pageQuery validation with a 400, rendering as empty dropdowns.
+ */
+export const PAGE_LIMIT_MAX = 500;
+
 export const pageQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
-  // Pickers load a whole list at once (up to 500); a lower cap rejects them.
-  limit: z.coerce.number().int().min(1).max(500).default(20),
+  // Pickers load a whole list at once; a lower cap rejects them with a 400.
+  // shared/api/picker-limit.ts pins PICKER_LIMIT to this exact number.
+  limit: z.coerce.number().int().min(1).max(PAGE_LIMIT_MAX).default(20),
 });
 export const dateRangeQuery = z.object({
   from: z.coerce.date().optional(),

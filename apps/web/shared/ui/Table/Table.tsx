@@ -85,7 +85,7 @@ export function Table<T>({
 
   if (rows.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-card-line-strong bg-surface/60 px-6 py-12 text-center">
+      <div className="flex flex-col items-center gap-2 rounded-xl bg-card-fill px-6 py-12 text-center">
         <P className="font-medium text-text-1">{emptyTitle}</P>
         {emptyDescription ? <P className="max-w-sm text-text-3">{emptyDescription}</P> : null}
         {emptyAction ? <div className="mt-2">{emptyAction}</div> : null}
@@ -127,9 +127,9 @@ export function Table<T>({
             key={rowKey(row)}
             onClick={onRowClick ? () => onRowClick(row) : undefined}
             className={cn(
-              "flex flex-col gap-2.5 rounded-xl border border-card-line bg-surface p-3.5",
+              "flex flex-col gap-2.5 rounded-xl bg-card-fill p-3.5",
               "transition-colors",
-              onRowClick && "cursor-pointer hover:border-card-line-strong hover:bg-card-hover",
+              onRowClick && "cursor-pointer hover:bg-card-hover",
             )}
           >
             {primary ? (
@@ -167,10 +167,10 @@ export function Table<T>({
 
       {/* Wide tables scroll inside their own container, so the page body never
           scrolls horizontally. */}
-      <div className="hidden w-full overflow-x-auto rounded-xl border border-card-line bg-surface md:block">
+      <div className="hidden w-full overflow-x-auto rounded-xl bg-surface md:block">
         <table className="w-full caption-bottom border-collapse text-body-sm">
           <caption className="sr-only">{caption}</caption>
-          <thead className="bg-card-fill [&_tr]:border-b [&_tr]:border-card-line">
+          <thead className="bg-card-fill">
             <tr>
               {columns.map((column) => {
                 const isSorted = sort?.key === column.key;

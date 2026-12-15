@@ -83,6 +83,33 @@ export function useCloseSubBatch() {
   };
 }
 
+/**
+ * The plan check. A mutation hook because it POSTs, but it changes nothing —
+ * so there is no cache to invalidate, and the result is held by the caller.
+ */
+export function useSimulateProduction() {
+  const mutation = useServerActionMutation(actions.simulateProductionAction);
+  return {
+    runSimulation: mutation.mutateAsync,
+    simulation: mutation.data ?? null,
+    isSimulating: mutation.isPending,
+    error: mutation.error?.message ?? null,
+    reset: mutation.reset,
+  };
+}
+
+export function useRollOver() {
+  const invalidate = useProductionInvalidation();
+  const mutation = useServerActionMutation(actions.rollOverAction, {
+    onSuccess: (_data, variables) => invalidate(variables.id),
+  });
+  return {
+    rollOver: mutation.mutateAsync,
+    isRollingOver: mutation.isPending,
+    error: mutation.error?.message ?? null,
+  };
+}
+
 export function useSwapSources() {
   const invalidate = useProductionInvalidation();
   const mutation = useServerActionMutation(actions.swapSourcesAction, {

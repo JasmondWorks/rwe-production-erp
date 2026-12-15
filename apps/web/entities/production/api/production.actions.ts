@@ -9,6 +9,9 @@ import type {
   ProductionRun,
   ProductionRunDetail,
   StartProductionValues,
+  ProductionSimulation,
+  RollOverValues,
+  SimulateProductionValues,
   SwapSourcesValues,
 } from "../model/production.schema";
 
@@ -64,6 +67,37 @@ export async function closeSubBatchAction({
     );
     return response.data.run;
   }, "Could not close the sub-batch");
+}
+
+/**
+ * A what-if across several products: can the shelf cover the lot? Writes
+ * nothing — it is a POST only because a plan does not fit in a query string.
+ */
+export async function simulateProductionAction(body: SimulateProductionValues) {
+  return withSafeAction(async () => {
+    const response = await apiClient<ApiResponse<{ simulation: ProductionSimulation }>>(
+      "/production/simulate",
+      { method: "POST", body },
+    );
+    return response.data.simulation;
+  }, "Could not run the simulation");
+}
+
+/**
+ * Bridges a bag change: the spent bag's tail plus a top-up from the
+ * replacement become one bag holding exactly one unit's worth.
+ */
+export async function rollOverAction({
+  id,
+  ...body
+}: RollOverValues & { id: string }) {
+  return withSafeAction(async () => {
+    const response = await apiClient<ApiResponse<{ run: ProductionRunDetail }>>(
+      `/production/${id}/roll-over`,
+      { method: "POST", body },
+    );
+    return response.data.run;
+  }, "Could not roll the batch over");
 }
 
 /** Swaps a fresh bag in for one that ran dry. */

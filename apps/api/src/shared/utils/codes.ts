@@ -13,6 +13,12 @@ export const CODE_PREFIX = {
   COMPONENT_BATCH: 'CB',
   RECEIVED_SHIPMENT: 'RS',
   PRODUCTION_BATCH: 'PB',
+  /**
+   * A bridging bag. Its own prefix rather than another `CB` because what the
+   * floor must know on sight is that this bag holds exactly one unit's worth,
+   * mixes two sources, and is used whole and immediately.
+   */
+  ROLL_OVER: 'RO',
 } as const;
 
 export type CodePrefix = (typeof CODE_PREFIX)[keyof typeof CODE_PREFIX];

@@ -81,7 +81,9 @@ export const traceRepository = {
       SELECT b.*, sbs."qtyConsumed"
       FROM "ProductionSubBatchSource" sbs
       JOIN (${SELECT_BAG}) b ON b."componentBatchId" = sbs."componentBatchId"
-      WHERE sbs."subBatchId" = ${subBatchId}
+      -- Damage-only rows consumed nothing into a unit, so they are not part of
+      -- what this sub-batch is made of.
+      WHERE sbs."subBatchId" = ${subBatchId} AND sbs."qtyConsumed" > 0
       ORDER BY b."componentSku"
     `,
 
@@ -116,9 +118,79 @@ export const traceRepository = {
       JOIN "ProductionSubBatch" sb ON sb."id" = sbs."subBatchId"
       JOIN "ProductionBatch" pb ON pb."id" = sb."batchId"
       JOIN "Product" p ON p."id" = pb."productId"
-      WHERE sbs."componentBatchId" = ${componentBatchId}
+      -- A bag that only contributed damage did not go into these units.
+      WHERE sbs."qtyConsumed" > 0
+        AND (
+          sbs."componentBatchId" = ${componentBatchId}
+          -- ...or the bag's pieces reached the unit through a roll-over. This
+          -- is the recall path that would otherwise go silently missing: the
+          -- bridge is a different bag, so a direct match finds nothing and the
+          -- units built from the tail would be reported as unaffected.
+          OR sbs."componentBatchId" IN (
+            SELECT part."rollOverId"
+            FROM "ComponentBatchPart" part
+            WHERE part."sourceBatchId" = ${componentBatchId}
+          )
+        )
       ORDER BY sb."code"
     `,
+
+  /**
+   * For a set of bags, the roll-over bridges each one fed.
+   *
+   * Lets a trace say "these units contain this bag's pieces by way of
+   * RO-2026-0001" rather than presenting an unexplained jump.
+   */
+  rollOverBridgesFor: (componentBatchId: string, db: Db = prisma) =>
+    db.$queryRaw<{ rollOverId: string; rollOverCode: string; qty: number }[]>`
+      SELECT part."rollOverId", ro."code" AS "rollOverCode", part."qty"
+      FROM "ComponentBatchPart" part
+      JOIN "ComponentBatch" ro ON ro."id" = part."rollOverId"
+      WHERE part."sourceBatchId" = ${componentBatchId}
+      ORDER BY ro."code"
+    `,
+
+  /**
+   * What a roll-over bag was built from, for a trace that lands on one.
+   *
+   * Without this a backward trace stops at a bag with no manufacturer and no
+   * supplier, which is exactly where the provenance question is being asked.
+   */
+  partsOfRollOver: (rollOverIds: readonly string[], db: Db = prisma) =>
+    rollOverIds.length === 0
+      ? Promise.resolve(
+          [] as {
+            rollOverId: string;
+            componentBatchId: string;
+            batchCode: string;
+            manufacturer: string | null;
+            supplier: string | null;
+            lotRef: string | null;
+            qty: number;
+          }[],
+        )
+      : db.$queryRaw<
+          {
+            rollOverId: string;
+            componentBatchId: string;
+            batchCode: string;
+            manufacturer: string | null;
+            supplier: string | null;
+            lotRef: string | null;
+            qty: number;
+          }[]
+        >`
+          SELECT
+            part."rollOverId", part."sourceBatchId" AS "componentBatchId",
+            src."code" AS "batchCode", m."name" AS "manufacturer",
+            sup."name" AS "supplier", src."lotRef", part."qty"
+          FROM "ComponentBatchPart" part
+          JOIN "ComponentBatch" src ON src."id" = part."sourceBatchId"
+          LEFT JOIN "Manufacturer" m ON m."id" = src."manufacturerId"
+          LEFT JOIN "Supplier" sup ON sup."id" = src."supplierId"
+          WHERE part."rollOverId" = ANY(${rollOverIds}::text[])
+          ORDER BY src."code"
+        `,
 
   /** Every bag from one manufacturer or supplier. */
   bagsForParty: (

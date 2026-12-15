@@ -12,7 +12,7 @@ import { cn } from "@/shared/lib/utils";
 const buttonVariants = cva(
   cn(
     "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg",
-    "text-body-sm font-medium transition-[background-color,border-color,color,opacity,transform] active:translate-y-px",
+    "text-body-sm font-medium transition-[background-color,color,opacity,transform] active:translate-y-px",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
     "disabled:pointer-events-none disabled:opacity-50",
     "[&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
@@ -20,13 +20,15 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-accent font-semibold text-primary-foreground hover:opacity-90",
+        default:
+          "bg-accent font-semibold text-primary-foreground hover:opacity-90",
         secondary:
-          "border border-card-line bg-card-raised text-text-1 hover:border-card-line-strong hover:bg-card-hover",
+          "bg-card-raised border border-card-line text-text-1 hover:bg-card-hover",
         outline:
-          "border border-card-line-strong bg-surface/60 text-text-1 hover:bg-card-hover",
+          "border border-card-line-strong bg-surface text-text-1 hover:bg-card-hover",
         ghost: "text-text-2 hover:bg-card-hover hover:text-text-1",
-        destructive: "bg-coral font-semibold text-destructive-foreground hover:opacity-90",
+        destructive:
+          "bg-coral font-semibold text-destructive-foreground hover:opacity-90",
         link: "text-accent underline-offset-4 hover:underline",
       },
       size: {
@@ -42,8 +44,7 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends ComponentProps<"button">,
-    VariantProps<typeof buttonVariants> {
+  extends ComponentProps<"button">, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
   isLoading?: boolean;
 }

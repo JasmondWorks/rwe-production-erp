@@ -16,6 +16,8 @@ import { InputGroup } from "@/shared/ui/input-group";
 import { Loader } from "@/shared/ui/loader";
 import { toast } from "@/shared/ui/toast";
 import { H3, Muted, P } from "@/shared/ui/typography";
+import { PICKER_LIMIT } from "@/shared/api/picker-limit";
+import { ErrorStateAlert } from "@/shared/ui/error-alert";
 
 /**
  * Starting a run: pick the product, then pick ONE bag per component.
@@ -42,13 +44,13 @@ export function StartRunForm() {
   }>({ productId: "", picks: {} });
   const [formError, setFormError] = useState<string | null>(null);
 
-  const products = useProducts({ isActive: "true", limit: 200 });
+  const products = useProducts({ isActive: "true", limit: PICKER_LIMIT });
   const { product, isLoading: isLoadingProduct } = useProduct(productId || undefined);
 
   // Every bag with stock, fetched once and grouped client-side rather than one
   // request per BOM line.
   const bags = useComponentBatches(
-    { hasStock: "true", sort: "arrivalDate", dir: "asc", limit: 500 },
+    { hasStock: "true", sort: "arrivalDate", dir: "asc", limit: PICKER_LIMIT },
     Boolean(productId),
   );
 
@@ -125,6 +127,26 @@ export function StartRunForm() {
         <Alert variant="destructive">
           <AlertDescription>{formError}</AlertDescription>
         </Alert>
+      ) : null}
+
+      {/*
+        A failed list used to render as an empty dropdown with no explanation,
+        which is how a 400 from an over-sized `limit` stayed invisible. Say so
+        instead.
+      */}
+      {products.isError ? (
+        <ErrorStateAlert
+          title="Could not load the product list"
+          message={products.error}
+          onRetry={() => void products.refetch()}
+        />
+      ) : null}
+      {bags.isError ? (
+        <ErrorStateAlert
+          title="Could not load component batches"
+          message={bags.error}
+          onRetry={() => void bags.refetch()}
+        />
       ) : null}
 
       <Card>

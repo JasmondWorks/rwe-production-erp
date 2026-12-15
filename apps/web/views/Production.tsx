@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 
 import { RunList } from "@/features/production/run-list";
+import { ProductionSimulator } from "@/features/production/simulate";
 import { ROUTES } from "@/shared/config/routes";
 import { Button } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/page-header";
@@ -23,6 +24,8 @@ export default function Production({ canStart }: { canStart: boolean }) {
           ) : null
         }
       />
+
+      <ProductionSimulator />
 
       <RunList />
     </section>

@@ -50,11 +50,36 @@ export const startProductionBody = z
  *
  * Components for good + scrap are consumed, because a scrapped board used its
  * parts too. Only good units get the ID and enter finished stock.
+ *
+ * Damaged components are drawn from the same bags on top of that, and are kept
+ * apart from consumption so per-unit material use stays truthful.
  */
+/**
+ * Damage is recorded against a named component and a quantity — never as a
+ * scrapped board. A dropped reel of 100nF capacitors is 500 capacitors gone,
+ * not five boards, and the operator is the only one who can say which part it
+ * was.
+ */
+const damagedComponentSelection = z
+  .object({
+    componentId: id,
+    qty,
+  })
+  .strict();
+
 export const closeSubBatchBody = z
   .object({
     goodQty: nonNegQty,
     scrapQty: nonNegQty.default(0),
+    damagedComponents: z
+      .array(damagedComponentSelection)
+      .max(500)
+      .refine(
+        uniqueBy((entry: { componentId: string }) => entry.componentId),
+        'One entry per component',
+      )
+      .optional()
+      .default([]),
     note: optionalText(500),
     /**
      * Whether to keep the run open afterwards. A run continues only once the
@@ -64,10 +89,29 @@ export const closeSubBatchBody = z
     endRun: z.boolean().default(false),
   })
   .strict()
-  .refine((v) => v.goodQty + v.scrapQty > 0, {
+  .refine((v) => v.goodQty + v.scrapQty > 0 || v.damagedComponents.length > 0, {
     path: ['goodQty'],
-    message: 'Record at least one unit, good or scrap',
+    message: 'Record at least one unit or damaged component',
   });
+
+/**
+ * Bridging a bag change without stranding the tail.
+ *
+ * The bag in force for `componentId` can no longer cover a unit but still
+ * holds something. Its remainder plus a top-up from `replacementBatchId` makes
+ * one small bag holding exactly one unit's worth, which feeds exactly one
+ * unit. The run then continues from the replacement.
+ *
+ * Only the replacement is named: the tail, the top-up and the resulting size
+ * are all arithmetic the server does from the run's own BOM snapshot, and a
+ * client that computed them could disagree with it.
+ */
+export const rollOverBody = z
+  .object({
+    componentId: id,
+    replacementBatchId: id,
+  })
+  .strict();
 
 /** Swapping a fresh bag in for one whose stock ran out. */
 export const swapSourcesBody = z
@@ -82,6 +126,76 @@ export const swapSourcesBody = z
       ),
   })
   .strict();
+
+/**
+ * A what-if over the whole shelf: several products, desired quantities, and
+ * whether the components on hand can cover the lot.
+ *
+ * Read-only and run before any batch exists, which is why it names products
+ * rather than bags — the point is to find out whether to start at all.
+ */
+export const simulateProductionBody = z
+  .object({
+    items: z
+      .array(z.object({ productId: id, qty }).strict())
+      .min(1)
+      .max(50)
+      .refine(
+        uniqueBy((item: { productId: string }) => item.productId),
+        'List each product once, with the total quantity wanted',
+      ),
+  })
+  .strict();
+
+const simulationComponent = z.object({
+  componentId: id,
+  sku: z.string(),
+  name: z.string(),
+  value: z.string().nullable(),
+  unit: z.string(),
+  /** Total across every product in the plan. */
+  required: z.number(),
+  onHand: z.number(),
+  shortfall: z.number(),
+  leftover: z.number(),
+  /** Bags the draw spans, fullest first. Above one means a bag change. */
+  bagsNeeded: z.number(),
+  /** Leftover too small to build one more of anything in the plan. */
+  strandedLeftover: z.number(),
+  maxQtyPerUnit: z.number(),
+  /** Quantity sitting on bags that are feeding runs already in flight. */
+  onActiveRuns: z.number(),
+});
+
+export const simulationResponse = z.object({
+  feasible: z.boolean(),
+  /** Components that cannot cover the plan, worst first. */
+  shortfalls: z.array(simulationComponent),
+  demand: z.array(simulationComponent),
+  products: z.array(
+    z.object({
+      productId: id,
+      sku: z.string(),
+      name: z.string(),
+      qtyRequested: z.number(),
+      /**
+       * What this product could build with the shelf to itself. ADVISORY: it
+       * ignores the other products competing for the same components, so it is
+       * always at least what the plan can really deliver.
+       */
+      qtyIfAlone: z.number(),
+      /** A product with no BOM cannot be planned at all. */
+      hasBom: z.boolean(),
+    }),
+  ),
+  /** How many times the whole plan could be repeated with current stock. */
+  maxWholePlanRepeats: z.number(),
+  /**
+   * Quantity on bags feeding runs already in flight. Those runs will draw from
+   * the same shelf, so a plan that only just fits may not once they close out.
+   */
+  hasActiveRunOverlap: z.boolean(),
+});
 
 export const listProductionQuery = pageQuery.merge(dateRangeQuery).extend({
   status: productionStatus.optional(),
@@ -103,6 +217,16 @@ const sourceView = z.object({
   qtyRemaining: z.number(),
   /** Units this bag alone could still cover: floor(remaining / qtyPerUnit). */
   unitsAvailable: z.number(),
+  /**
+   * A bridging bag built from a spent bag's tail plus a top-up. Shown so the
+   * floor knows the bag must be used whole and in one go.
+   */
+  isRollOver: z.boolean(),
+  /**
+   * Pieces left that cannot make a unit. Non-zero here is exactly the case a
+   * roll-over exists to absorb.
+   */
+  strandedQty: z.number(),
 });
 
 export const subBatchResponse = z.object({
@@ -120,10 +244,28 @@ export const subBatchResponse = z.object({
     z.object({
       componentId: id,
       sku: z.string(),
+      name: z.string(),
+      value: z.string().nullable(),
       componentBatchId: id,
       batchCode: z.string(),
       manufacturer: z.string().nullable(),
       qtyConsumed: z.number(),
+      /** Written off as damaged at this close-out, not built into a unit. */
+      qtyDamaged: z.number(),
+      /**
+       * When the bag was a roll-over, the bags its pieces actually came from.
+       * Empty for an ordinary bag. This is what keeps a recall exact across a
+       * bag change: the tail's origin survives the bridge.
+       */
+      rollOverParts: z.array(
+        z.object({
+          componentBatchId: id,
+          batchCode: z.string(),
+          manufacturer: z.string().nullable(),
+          lotRef: z.string().nullable(),
+          qty: z.number(),
+        }),
+      ),
     }),
   ),
 });
@@ -175,6 +317,9 @@ export const shortfallDetail = z.object({
 });
 
 export type StartProductionBody = z.infer<typeof startProductionBody>;
+export type RollOverBody = z.infer<typeof rollOverBody>;
+export type SimulateProductionBody = z.infer<typeof simulateProductionBody>;
+export type SimulationResponse = z.infer<typeof simulationResponse>;
 export type CloseSubBatchBody = z.infer<typeof closeSubBatchBody>;
 export type SwapSourcesBody = z.infer<typeof swapSourcesBody>;
 export type ListProductionQuery = z.infer<typeof listProductionQuery>;

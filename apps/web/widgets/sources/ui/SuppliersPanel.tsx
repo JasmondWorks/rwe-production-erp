@@ -96,6 +96,7 @@ export function SuppliersPanel() {
       title="Suppliers"
       description="Who you buy components from — recorded on every batch alongside the manufacturer who made it."
       noun="supplier"
+      searchHint="Type a supplier name, contact or email"
       rows={list.items}
       meta={list.meta}
       isLoading={list.isLoading}

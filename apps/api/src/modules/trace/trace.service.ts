@@ -41,6 +41,12 @@ export const traceService = {
 
     const consumption = await traceRepository.consumptionForSubBatch(head.id);
 
+    // A roll-over bridge has no maker of its own, so resolve what it was built
+    // from. Only fetched when one is actually present.
+    const parts = await traceRepository.partsOfRollOver(
+      consumption.map((row) => row.componentBatchId),
+    );
+
     return {
       subBatch: {
         id: head.id,
@@ -57,6 +63,16 @@ export const traceService = {
       consumption: consumption.map((row) => ({
         ...toBagOrigin(row),
         qtyConsumed: row.qtyConsumed,
+        rollOverParts: parts
+          .filter((part) => part.rollOverId === row.componentBatchId)
+          .map((part) => ({
+            componentBatchId: part.componentBatchId,
+            batchCode: part.batchCode,
+            manufacturer: part.manufacturer,
+            supplier: part.supplier,
+            lotRef: part.lotRef,
+            qty: part.qty,
+          })),
       })),
     };
   },
@@ -70,7 +86,10 @@ export const traceService = {
     const bag = await traceRepository.bagByCode(code);
     if (!bag) throw new NotFoundError('NOT_FOUND', `No component batch with code ${code}`);
 
-    const subBatches = await traceRepository.subBatchesForBag(bag.componentBatchId);
+    const [subBatches, bridges] = await Promise.all([
+      traceRepository.subBatchesForBag(bag.componentBatchId),
+      traceRepository.rollOverBridgesFor(bag.componentBatchId),
+    ]);
 
     return {
       bag: {
@@ -79,6 +98,11 @@ export const traceService = {
         qtyRemaining: bag.qtyRemaining,
         qtyConsumed: bag.qtyReceived - bag.qtyRemaining,
       },
+      rollOverBridges: bridges.map((bridge) => ({
+        componentBatchId: bridge.rollOverId,
+        batchCode: bridge.rollOverCode,
+        qty: bridge.qty,
+      })),
       subBatches: subBatches.map((subBatch) => ({
         subBatchId: subBatch.subBatchId,
         subBatchCode: subBatch.subBatchCode,
