@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { TriangleAlert } from "lucide-react";
 
+import { ROUTES } from "@/shared/config/routes";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { H1, Muted, P } from "@/shared/ui/typography";
@@ -15,9 +16,9 @@ import { H1, Muted, P } from "@/shared/ui/typography";
  * contract. `reset()` re-renders the segment, which is enough for a transient
  * failure and harmless for a permanent one.
  *
- * `digest` is the only safe thing to show: in production Next replaces the
- * message with a hash so a stack trace never reaches the browser. Showing the
- * hash gives someone reporting the fault something to quote.
+ * Sibling of `app/unauthorized/page.tsx` by design: the same kind of screen, so
+ * the same Card, icon badge and type scale. It cannot export `metadata` — a
+ * Client Component may not.
  */
 export default function RootError({
   error,
@@ -28,9 +29,19 @@ export default function RootError({
 }) {
   useEffect(() => {
     // Nothing is wired to a reporting service yet, so at least leave it in the
-    // browser console rather than swallowing it entirely.
+    // browser console rather than swallowing it entirely. A real reporter
+    // belongs here, keyed on `digest` so it joins the server-side log.
     console.error("Unhandled error rendering a route:", error);
   }, [error]);
+
+  /**
+   * In production Next replaces a SERVER error's message with a generic string
+   * and gives it a `digest` instead, so the message is useless there. A CLIENT
+   * error keeps its real message, which is exactly what should not reach a
+   * user's screen. Development-only in both cases; the digest is what
+   * production shows, so someone reporting the fault has something to quote.
+   */
+  const isDev = process.env.NODE_ENV !== "production";
 
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-12">
@@ -50,19 +61,25 @@ export default function RootError({
             </Muted>
           ) : null}
         </div>
+
+        {isDev && error.message ? (
+          <pre className="max-h-40 w-full overflow-auto rounded-md border border-card-line bg-card-fill px-3 py-2 text-left text-caption text-text-2">
+            {error.message}
+          </pre>
+        ) : null}
+
         <div className="flex flex-wrap items-center justify-center gap-2">
           <Button type="button" size="sm" onClick={() => reset()}>
             Try again
           </Button>
           <Button asChild size="sm" variant="outline">
             {/*
-              A full document load, not a client transition. The rule below
-              assumes the router is healthy; inside an error boundary that is
-              exactly what is in doubt, and a <Link> would re-enter the same
-              broken client router instead of escaping it.
+              A full document load, not a client transition. next/link assumes
+              the router is healthy; inside an error boundary that is exactly
+              what is in doubt, and a <Link> would re-enter the same broken
+              client router instead of escaping it.
             */}
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a href="/">Back to dashboard</a>
+            <a href={ROUTES.DASHBOARD}>Back to dashboard</a>
           </Button>
         </div>
       </Card>

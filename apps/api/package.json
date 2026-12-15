@@ -20,6 +20,7 @@
     "db:studio": "prisma studio",
     "test:unit": "vitest run tests/unit",
     "db:seed:demo": "tsx prisma/seed-demo.ts",
+    "db:seed:components": "tsx prisma/seed-components.ts",
     "verify:damage": "tsx tests/integration/close-with-damage.ts",
     "verify:swap": "tsx tests/integration/swap-after-exhaustion.ts",
     "verify:rollover": "tsx tests/integration/roll-over.ts"

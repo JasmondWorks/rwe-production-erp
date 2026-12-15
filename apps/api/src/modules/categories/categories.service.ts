@@ -23,11 +23,40 @@ function toCategoryResponse(category: CategoryWithCount): CategoryResponse {
     name: category.name,
     description: category.description,
     fields: toFields(category.fields),
+    isSystem: category.isSystem,
     isActive: category.isActive,
     componentCount: category._count.components,
     createdAt: category.createdAt.toISOString(),
     updatedAt: category.updatedAt.toISOString(),
   };
+}
+
+/**
+ * A system category's name and fields are read-only. `fields` especially:
+ * every component under it stores its attributes keyed by those field keys, so
+ * dropping or re-keying one orphans values that are already printed on labels.
+ * The description stays editable — it is prose, not structure.
+ */
+function assertSystemEditable(
+  existing: { name: string; isSystem: boolean },
+  patch: UpdateCategoryBody,
+): void {
+  if (!existing.isSystem) return;
+
+  const locked = (['name', 'fields'] as const).filter((field) => patch[field] !== undefined);
+  if (locked.length > 0) {
+    throw new ConflictError(
+      'SYSTEM_RECORD',
+      `${existing.name} is a system category: ${locked.join(' and ')} cannot be changed`,
+      locked.map((field) => ({ in: 'body', path: field, message: 'Read-only on a system category' })),
+    );
+  }
+  if (patch.isActive === false) {
+    throw new ConflictError(
+      'SYSTEM_RECORD',
+      `${existing.name} is a system category and cannot be deactivated`,
+    );
+  }
 }
 
 export const categoriesService = {
@@ -72,6 +101,7 @@ export const categoriesService = {
   async update(id: string, patch: UpdateCategoryBody): Promise<CategoryResponse> {
     const existing = await categoriesRepository.findById(id);
     if (!existing) throw new NotFoundError('NOT_FOUND', 'No such category');
+    assertSystemEditable(existing, patch);
 
     if (patch.name !== undefined && patch.name.toLowerCase() !== existing.name.toLowerCase()) {
       const clash = await categoriesRepository.findByName(patch.name);

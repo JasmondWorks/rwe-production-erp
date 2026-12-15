@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useQueryState } from "nuqs";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
-import { Pencil, Plus, Search } from "lucide-react";
+import { Lock, Pencil, Plus, Search } from "lucide-react";
 
 import { categoryHooks, type CategoryField } from "@/entities/category";
 import {
@@ -18,10 +19,12 @@ import {
 import { PlacementFields } from "@/entities/storage";
 import { useAuth } from "@/shared/auth/AuthProvider";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { InputGroup } from "@/shared/ui/input-group";
 import Modal from "@/shared/ui/modal";
 import { Pagination, Table, type TableColumn } from "@/shared/ui/Table";
+import { Tabs, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { toast } from "@/shared/ui/toast";
 import { H3, Muted } from "@/shared/ui/typography";
 import { useMasterDataQuery } from "@/widgets/master-data";
@@ -61,6 +64,16 @@ const EMPTY_FORM: ComponentFormValues = {
 
 const dash = <span className="text-text-3">—</span>;
 
+/** The "no category picked" tab. Not a category id, so it cannot collide. */
+const ALL = "all";
+
+/**
+ * What a system component IS is read-only — the API refuses these fields on a
+ * seeded row (SYSTEM_RECORD), so the form must not offer them. Everything else
+ * is this site's own fact about the part and stays editable.
+ */
+const LOCKED_ON_SYSTEM = "Part of the seeded catalogue — this cannot be changed.";
+
 /**
  * The CATALOGUE half of Inventory: what a component IS, independent of how
  * many are on the shelf.
@@ -74,16 +87,34 @@ export function ComponentsPanel() {
 
   const listQuery = useMasterDataQuery();
   const [lowOnly, setLowOnly] = useState(false);
-  const [categoryId, setCategoryId] = useState("");
+  const [customOnly, setCustomOnly] = useState(false);
+
+  /**
+   * The active category tab lives in the URL (jasmond-state), so a link to
+   * "the capacitors" restores the tab, its columns and its page.
+   */
+  const [categoryTab, setCategoryTab] = useQueryState("category", { defaultValue: ALL });
+
+  const categories = categoryHooks.useGetAll({ isActive: "true", limit: 100 });
+
+  /**
+   * Matched by NAME rather than id so the URL reads `?category=Resistors` — and
+   * falls back to All while the categories are still loading or the name in the
+   * link no longer exists.
+   */
+  const activeCategory =
+    categoryTab === ALL
+      ? null
+      : (categories.items.find((category) => category.name === categoryTab) ?? null);
+  const activeFields = activeCategory?.fields ?? [];
 
   const list = componentHooks.useGetAll({
     ...listQuery.query,
     lowStock: lowOnly ? "true" : undefined,
-    categoryId: categoryId || undefined,
+    isSystem: customOnly ? "false" : undefined,
+    categoryId: activeCategory?.id,
     sort: "sku",
   });
-
-  const categories = categoryHooks.useGetAll({ isActive: "true", limit: 100 });
   const { create, isCreating } = componentHooks.useCreate();
   const { update, isUpdating } = componentHooks.useUpdate();
 
@@ -132,6 +163,17 @@ export function ComponentsPanel() {
     name: ["rack", "location", "bin"],
   });
   const categoryFields = fieldsOf(formCategoryId);
+  const formCategoryName = categories.items.find(
+    (category) => category.id === formCategoryId,
+  )?.name;
+
+  /**
+   * Editing a seeded component: the API rejects any change to its identity with
+   * SYSTEM_RECORD, so those inputs are shown read-only rather than letting
+   * someone type into a field that will bounce. Placement, MPN, reorder level
+   * and the description stay open — those are this site's facts, not the part's.
+   */
+  const isLocked = editing?.isSystem === true;
 
   const onSubmit = async (values: CreateComponentValues) => {
     // The form remembers values typed under a category picked earlier; only
@@ -172,19 +214,45 @@ export function ComponentsPanel() {
     }
   };
 
-  const columns: readonly TableColumn<Component>[] = [
+  /**
+   * Two shapes of the same table.
+   *
+   * On ALL, a component's extra inputs are whatever its own category asked for,
+   * so they can only be shown flattened into one "Properties" cell — the price
+   * of seeing every part in one list.
+   *
+   * On a category tab every row shares one set of fields, so each becomes a real
+   * column that sorts, scans and compares down the page. That is the whole
+   * reason the tabs exist.
+   */
+  const identityColumns: TableColumn<Component>[] = [
     {
       key: "sku",
       header: "SKU",
-      cell: (row) => <span className="font-mono text-caption">{row.sku}</span>,
+      primary: true,
+      cell: (row) => (
+        <span className="flex items-center gap-2">
+          <span className="font-mono text-caption">{row.sku}</span>
+          {row.isSystem ? (
+            <Badge variant="secondary" title="Part of the seeded catalogue">
+              System
+            </Badge>
+          ) : null}
+        </span>
+      ),
     },
-    {
-      key: "name",
-      header: "Name",
-      cell: (row) => row.name,
-    },
+    { key: "name", header: "Name", cell: (row) => row.name },
     { key: "value", header: "Value", cell: (row) => row.value || dash },
-    { key: "category", header: "Category", cell: (row) => row.category.name },
+    // Redundant on a category tab: every row is in it.
+    ...(activeCategory
+      ? []
+      : [
+          {
+            key: "category",
+            header: "Category",
+            cell: (row: Component) => row.category.name,
+          } satisfies TableColumn<Component>,
+        ]),
     {
       key: "packageType",
       header: "Package",
@@ -196,11 +264,28 @@ export function ComponentsPanel() {
       className: "whitespace-nowrap",
       cell: (row) => (row.mountingType ? MOUNTING_LABELS[row.mountingType] : dash),
     },
-    {
-      key: "attributes",
-      header: "Properties",
-      cell: (row) => describeAttributes(row, fieldsOf(row.category.id)) || dash,
-    },
+  ];
+
+  const attributeColumns: TableColumn<Component>[] = activeCategory
+    ? activeFields.map((field) => ({
+        // Prefixed so a field keyed "name" or "value" cannot collide with a
+        // column above it.
+        key: `attr:${field.key}`,
+        header: field.unit ? `${field.label} (${field.unit})` : field.label,
+        numeric: field.type === "number",
+        cell: (row) => row.attributes[field.key] || dash,
+      }))
+    : [
+        {
+          key: "attributes",
+          header: "Properties",
+          cell: (row) => describeAttributes(row, fieldsOf(row.category.id)) || dash,
+        },
+      ];
+
+  const columns: readonly TableColumn<Component>[] = [
+    ...identityColumns,
+    ...attributeColumns,
     { key: "rack", header: "Rack", cell: (row) => row.rack ?? dash },
     { key: "location", header: "Location", cell: (row) => row.location ?? dash },
     { key: "bin", header: "Bin", cell: (row) => row.bin ?? dash },
@@ -250,17 +335,14 @@ export function ComponentsPanel() {
       : []),
   ];
 
-  const categoryOptions = [
-    { value: "", label: "All categories" },
-    ...categories.items.map((category) => ({ value: category.id, label: category.name })),
-  ];
-
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <Muted className="max-w-prose">
           A component is a specific type and value within a category. On-hand is
-          the sum of every batch on the shelf.
+          the sum of every batch on the shelf. Pick a category to see the columns
+          that category asks for; <strong>All</strong> shows every component in
+          one list.
         </Muted>
         {canManage ? (
           <Button
@@ -286,20 +368,38 @@ export function ComponentsPanel() {
           className="max-w-xs"
         />
         <InputGroup
-          label="Category"
-          type="select"
-          options={categoryOptions}
-          value={categoryId}
-          onValueChange={setCategoryId}
-          className="max-w-[14rem]"
-        />
-        <InputGroup
           label="Only low stock"
           type="checkbox"
           value={lowOnly}
           onCheckedChange={(next) => setLowOnly(next === true)}
         />
+        <InputGroup
+          label="Hide system components"
+          type="checkbox"
+          value={customOnly}
+          onCheckedChange={(next) => setCustomOnly(next === true)}
+          helpText="Only what this site added itself."
+        />
       </div>
+
+      {/* One tab per category, each switching the table's columns. A new
+          category changes which columns exist, so the page resets with it. */}
+      <Tabs
+        value={activeCategory?.name ?? ALL}
+        onValueChange={(next) => {
+          void setCategoryTab(next === ALL ? null : next);
+          listQuery.setPage(1);
+        }}
+      >
+        <TabsList>
+          <TabsTrigger value={ALL}>All</TabsTrigger>
+          {categories.items.map((category) => (
+            <TabsTrigger key={category.id} value={category.name}>
+              {category.name}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       <Table
         caption="Components"
@@ -350,6 +450,18 @@ export function ComponentsPanel() {
             </Alert>
           ) : null}
 
+          {isLocked ? (
+            <Alert className="sm:col-span-2">
+              <Lock className="size-4" aria-hidden />
+              <AlertDescription>
+                {editing?.sku} is a system component. What it IS cannot be changed —
+                every batch and BOM line already points at this description. Its
+                location, part number, reorder level and notes are yours to set; for
+                anything else, add your own component.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
           <Controller
             control={form.control}
             name="categoryId"
@@ -363,9 +475,16 @@ export function ComponentsPanel() {
                   value: category.id,
                   label: category.name,
                 }))}
+                disabled={isLocked}
                 value={field.value}
                 onValueChange={field.onChange}
-                helpText={editing ? undefined : "The SKU is generated when you save."}
+                helpText={
+                  isLocked
+                    ? LOCKED_ON_SYSTEM
+                    : editing
+                      ? undefined
+                      : "The SKU is generated when you save."
+                }
                 name={field.name}
                 error={fieldState.error?.message}
               />
@@ -375,19 +494,24 @@ export function ComponentsPanel() {
           <InputGroup
             label="Name"
             required
+            disabled={isLocked}
             placeholder="Ceramic capacitor"
             error={form.formState.errors.name?.message}
             {...form.register("name")}
           />
           <InputGroup
             label="Value"
+            disabled={isLocked}
             placeholder="100nF"
-            helpText="The rating that distinguishes it within its category."
+            helpText={
+              isLocked ? LOCKED_ON_SYSTEM : "The rating that distinguishes it within its category."
+            }
             error={form.formState.errors.value?.message}
             {...form.register("value")}
           />
           <InputGroup
             label="Package"
+            disabled={isLocked}
             placeholder="0402"
             error={form.formState.errors.packageType?.message}
             {...form.register("packageType")}
@@ -399,6 +523,7 @@ export function ComponentsPanel() {
               <InputGroup
                 label="Mounting type"
                 type="select"
+                disabled={isLocked}
                 placeholder="Not set"
                 options={withNotSet(
                   Object.entries(MOUNTING_LABELS).map(([value, label]) => ({ value, label })),
@@ -409,6 +534,25 @@ export function ComponentsPanel() {
               />
             )}
           />
+
+          {/* The extra inputs appear and disappear with the category, and a
+              control materialising mid-form is easy to miss. Naming the
+              category that asked for them makes the change legible. */}
+          {categoryFields.length > 0 && formCategoryName ? (
+            <div className="flex flex-col gap-1 border-t border-card-line pt-4 sm:col-span-2">
+              <H3>
+                {formCategoryName}
+                <Badge variant="accent" className="ml-2 align-middle">
+                  {categoryFields.length}{" "}
+                  {categoryFields.length === 1 ? "extra field" : "extra fields"}
+                </Badge>
+              </H3>
+              <Muted>
+                These are asked for by {formCategoryName}. Choosing a different
+                category changes them.
+              </Muted>
+            </div>
+          ) : null}
 
           {categoryFields.map((categoryField) => {
             const name = `attributes.${categoryField.key}` as const;
@@ -435,6 +579,7 @@ export function ComponentsPanel() {
                       type={categoryField.type}
                       step={categoryField.type === "number" ? "any" : undefined}
                       required={categoryField.required}
+                      disabled={isLocked}
                       options={categoryField.required ? choices : withNotSet(choices)}
                       value={field.value ?? ""}
                       onValueChange={(next) => field.onChange(next === NOT_SET ? "" : next)}
@@ -455,6 +600,7 @@ export function ComponentsPanel() {
           <InputGroup
             label="Unit"
             required
+            disabled={isLocked}
             error={form.formState.errors.unit?.message}
             {...form.register("unit")}
           />

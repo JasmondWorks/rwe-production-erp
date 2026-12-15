@@ -73,6 +73,11 @@ export const categoryResponse = z.object({
   description: z.string().nullable(),
   /** Extra inputs the add-component form shows for this category. */
   fields: z.array(categoryField),
+  /**
+   * Seeded, not user-created. Its name and fields are read-only and it cannot
+   * be deactivated — the catalogue under it is keyed on those field keys.
+   */
+  isSystem: z.boolean(),
   isActive: z.boolean(),
   /** How many components sit under this category. */
   componentCount: z.number(),

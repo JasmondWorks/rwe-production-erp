@@ -40,7 +40,40 @@ API takes and returns names, and `storageService.resolve` creates new ones.
 **Category fields.** `Category.fields` lists the extra inputs the add-component
 form shows for that category; their values live in `Component.attributes` by
 field key, which never changes once created. SKUs are generated from category,
-value and package (`components/sku.ts`).
+value and package (`components/sku.ts`) — note it keys on **value and package,
+not name**, so two parts differing only by name collide; `seed-components.ts`
+fails loudly on that rather than silently updating the first one.
+
+## The system catalogue
+
+`prisma/catalogue.ts` holds 12 categories and ~197 generic components — the
+parts any build draws on, so a fresh install is usable before anyone types a
+part number. `pnpm db:seed:components` writes them with `isSystem: true`.
+Users still add their own components exactly as before; they simply are not the
+only source any more.
+
+It is **additive and idempotent**: unlike `seed-demo.ts` it truncates nothing
+and touches no shipment, batch or production row. It also never **adopts** a row
+it did not create — a category or SKU that already exists without `isSystem`
+belongs to a user, and re-flagging it would change what batches and BOM lines
+already point at. Those are reported and skipped.
+
+`isSystem` makes a row's **identity** read-only, enforced in the service layer
+and surfaced as 409 `SYSTEM_RECORD`:
+
+| Locked | Open |
+|---|---|
+| category, name, value, package, mounting, attributes, unit; deactivation | placement, MPN, description, reorder level |
+
+The split is "what the part IS" versus "what this site does with it". A category
+is stricter still: its `fields` are locked, because every component under it
+stores attributes keyed by those keys.
+
+Before writing, the seed runs every component's attributes through
+`checkAttributes` against its own category's fields. It bypasses
+`componentsService` — the only other writer that can set `isSystem` — so that
+check is all that stands between a typo in `catalogue.ts` and a component whose
+attributes the edit form cannot render.
 
 ## Layout
 
@@ -59,6 +92,7 @@ deviation.
 pnpm db:up            # Postgres 16 in Docker
 pnpm db:migrate       # prisma migrate dev
 pnpm db:seed          # first admin from SEED_ADMIN_* (idempotent)
+pnpm db:seed:components  # the system catalogue (additive, idempotent)
 pnpm dev              # both apps
 pnpm check            # typecheck + lint, both apps
 pnpm build            # both apps
@@ -149,6 +183,13 @@ app root, not inside `app/`.
 - **`shared/ui/modal.tsx`** is THE modal (default export). `dialog.tsx` is
   internal to it, and ESLint blocks importing it from any other layer.
   `ConfirmationModal` already exists — a second "are you sure?" is a duplicate.
+
+The components table is **tabbed by category** (`?category=<name>`, matched by
+name so the URL reads). On `All` a row's extra inputs can only be shown
+flattened into one "Properties" cell, since each row's category asks for
+different ones; on a category tab they become real columns, which is the reason
+the tabs exist. Attribute column keys are prefixed `attr:` so a field keyed
+"name" cannot collide with the column above it.
 
 Typography comes from `shared/ui/typography.tsx` (`H1`–`H6`, `P`, `Lead`,
 `Muted`). A raw `<h1>`/`<p>` in a feature means the next type-scale change

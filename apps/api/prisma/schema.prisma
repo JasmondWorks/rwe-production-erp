@@ -122,6 +122,9 @@ model Category {
   /// CategoryField[] (see @erp/contracts): the extra inputs the add-component
   /// form shows for this category.
   fields      Json     @default("[]")
+  /// Seeded by `pnpm db:seed:components`. Its name and fields are read-only and
+  /// it cannot be deactivated, so the catalogue under it keeps its meaning.
+  isSystem    Boolean  @default(false)
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -228,6 +231,11 @@ model Component {
   locationId   String?
   binId        String?
   reorderLevel Int      @default(0)
+  /// Part of the seeded catalogue. Identity (category, name, value, package,
+  /// attributes, unit) is read-only and it cannot be deactivated; placement,
+  /// MPN, description and reorder level stay editable because they are this
+  /// site's facts, not the part's.
+  isSystem     Boolean  @default(false)
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -243,6 +251,7 @@ model Component {
   sources          ProductionBatchSource[]
 
   @@index([categoryId])
+  @@index([isSystem])
   @@index([name])
 }
 
