@@ -127,8 +127,13 @@ export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }
   const list = componentHooks.useGetAll({
     ...listQuery.query,
     lowStock: lowOnly ? "true" : undefined,
-    // The whole difference between the two scopes is this one flag.
-    inUse: isCatalogue ? undefined : "true",
+    /**
+     * The two scopes are disjoint by construction. Catalogue asked for NO
+     * filter at first, which meant it also listed everything the working view
+     * showed — so with nothing seeded yet the two tabs were identical, and the
+     * split looked broken when it was only redundant.
+     */
+    ...(isCatalogue ? { isSystem: "true" as const } : { inUse: "true" as const }),
     categoryId: activeCategory?.id,
     sort: "sku",
   });
