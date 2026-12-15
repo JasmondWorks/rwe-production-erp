@@ -74,7 +74,36 @@ const skuFor = (category: CatalogueCategory, component: CatalogueComponent) =>
     packageType: component.packageType,
   });
 
-async function seedCategory(category: CatalogueCategory, tally: Tally): Promise<void> {
+/**
+ * Every SKU the catalogue will produce, looked up in ONE query.
+ *
+ * The per-component findUnique this replaced was ~950 sequential round trips,
+ * which against a pooled Neon endpoint is minutes of latency for a seed that
+ * mostly finds everything already present.
+ */
+async function existingSkus(): Promise<Map<string, boolean>> {
+  const all = CATALOGUE.flatMap((category) =>
+    category.components.map((component) => skuFor(category, component)),
+  );
+
+  const found = new Map<string, boolean>();
+  // Chunked: a single IN () list of ~1,000 parameters is near the limit of what
+  // is sensible to send, and this grows with the catalogue.
+  for (let i = 0; i < all.length; i += 500) {
+    const rows = await prisma.component.findMany({
+      where: { sku: { in: all.slice(i, i + 500) } },
+      select: { sku: true, isSystem: true },
+    });
+    for (const row of rows) found.set(row.sku, row.isSystem);
+  }
+  return found;
+}
+
+async function seedCategory(
+  category: CatalogueCategory,
+  present: Map<string, boolean>,
+  tally: Tally,
+): Promise<void> {
   const fields = category.fields as unknown as Prisma.InputJsonValue;
   const existing = await prisma.category.findUnique({ where: { name: category.name } });
 
@@ -109,31 +138,18 @@ async function seedCategory(category: CatalogueCategory, tally: Tally): Promise<
     tally.categoriesPresent += 1;
   }
 
+  const toCreate: Prisma.ComponentCreateManyInput[] = [];
   for (const component of category.components) {
-    await seedComponent(categoryId, category, component, tally);
-  }
-}
+    const sku = skuFor(category, component);
+    const isSystem = present.get(sku);
 
-async function seedComponent(
-  categoryId: string,
-  category: CatalogueCategory,
-  component: CatalogueComponent,
-  tally: Tally,
-): Promise<void> {
-  const sku = skuFor(category, component);
-  const existing = await prisma.component.findUnique({ where: { sku } });
-
-  if (existing) {
-    if (!existing.isSystem) {
-      tally.skipped.push(`SKU ${sku} already belongs to a user-created component — left alone`);
-    } else {
-      tally.componentsPresent += 1;
+    if (isSystem !== undefined) {
+      if (isSystem) tally.componentsPresent += 1;
+      else tally.skipped.push(`SKU ${sku} already belongs to a user-created component — left alone`);
+      continue;
     }
-    return;
-  }
 
-  await prisma.component.create({
-    data: {
+    toCreate.push({
       sku,
       categoryId,
       name: component.name,
@@ -148,9 +164,14 @@ async function seedComponent(
       // site's decision, and the assembly hall does not exist yet on a fresh
       // install. The user assigns it when the first shipment arrives.
       isSystem: true,
-    },
-  });
-  tally.componentsAdded += 1;
+    });
+  }
+
+  if (toCreate.length > 0) {
+    // One statement per category rather than one per component.
+    const { count } = await prisma.component.createMany({ data: toCreate });
+    tally.componentsAdded += count;
+  }
 }
 
 async function main(): Promise<void> {
@@ -170,8 +191,10 @@ async function main(): Promise<void> {
     skipped: [],
   };
 
+  const present = await existingSkus();
+
   for (const category of CATALOGUE) {
-    await seedCategory(category, tally);
+    await seedCategory(category, present, tally);
   }
 
   console.log(

@@ -55,6 +55,82 @@ const pick = (
 
 const TOLERANCE = pick('tolerance', 'Tolerance', ['0.1%', '0.5%', '1%', '2%', '5%', '10%', '20%']);
 
+// ---- standard value series ----------------------------------------------
+// Passives are not stocked at arbitrary values: they come in the IEC 60063
+// preferred series, where each decade is divided into 6, 12 or 24 steps chosen
+// so that consecutive values differ by about one tolerance band. Listing them
+// by hand is how a catalogue ends up with gaps, so they are generated.
+
+/** 20% tolerance band — 6 steps per decade. */
+const E6 = [1.0, 1.5, 2.2, 3.3, 4.7, 6.8];
+/** 10% — 12 steps. */
+const E12 = [1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2];
+/** 5% and tighter — 24 steps. */
+const E24 = [
+  1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0,
+  3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1,
+];
+
+/** 4.7 not 4.7000000000000002, and 10 not 10.0. */
+const trim = (n: number): string => String(Number(n.toPrecision(3)));
+
+/** 4700 -> "4.7k", 470 -> "470R", 1000000 -> "1M". */
+function ohms(value: number): string {
+  if (value >= 1e6) return `${trim(value / 1e6)}M`;
+  if (value >= 1e3) return `${trim(value / 1e3)}k`;
+  return `${trim(value)}R`;
+}
+
+/** Picofarads in, the conventional spelling out: 100 -> "100pF", 1e5 -> "100nF". */
+function farads(picofarads: number): string {
+  if (picofarads >= 1e6) return `${trim(picofarads / 1e6)}uF`;
+  if (picofarads >= 1e3) return `${trim(picofarads / 1e3)}nF`;
+  return `${trim(picofarads)}pF`;
+}
+
+/** Microhenries in: 1000 -> "1mH". */
+function henries(microhenries: number): string {
+  return microhenries >= 1e3 ? `${trim(microhenries / 1e3)}mH` : `${trim(microhenries)}uH`;
+}
+
+/**
+ * Every value of `series` across the given decade multipliers, formatted by
+ * `format`. The top of the range is included explicitly because a decade list
+ * stops one step short of it: E24 from 1 to 1e6 ends at 9.1M, not 10M.
+ */
+function series(
+  steps: number[],
+  decades: number[],
+  format: (value: number) => string,
+  top?: number,
+): string[] {
+  const values = decades.flatMap((decade) => steps.map((step) => format(step * decade)));
+  return top === undefined ? values : [...values, format(top)];
+}
+
+/**
+ * The same part in a second package. A BOM line asks for "10k 1%" and the
+ * board decides whether that arrives as an 0603 chip or an axial resistor, so
+ * both have to exist as separate components: different package, different SKU,
+ * same electrical value. `buildSku` keys on value AND package, so the twin gets
+ * its own SKU for free.
+ */
+const inPackage = (
+  base: CatalogueComponent,
+  packageType: string,
+  mountingType: Mounting,
+  overrides: Partial<CatalogueComponent> = {},
+): CatalogueComponent => ({ ...base, packageType, mountingType, ...overrides });
+
+/** Every member of a run, re-packaged. */
+const repackage = (
+  components: CatalogueComponent[],
+  packageType: string,
+  mountingType: Mounting,
+  overrides: Partial<CatalogueComponent> = {},
+): CatalogueComponent[] =>
+  components.map((c) => inPackage(c, packageType, mountingType, overrides));
+
 /**
  * Shorthand for a run of same-shaped parts. An entry is either a bare value, or
  * a value with the attributes that genuinely differ across the run — a 3-pin
@@ -72,6 +148,49 @@ const family = (
     const [value, overrides] = typeof entry === 'string' ? [entry, {}] : entry;
     return { ...base, value, attributes: { ...base.attributes, ...overrides } };
   });
+
+
+/**
+ * The resistor decades, in the three packages that actually get stocked: 0603
+ * as the default chip, 0805 where hand-soldering or a little more power is
+ * wanted, and axial for through-hole boards and prototyping.
+ */
+/**
+ * The preferred Zener voltages, 2.4 V to 39 V. Not a clean E-series — the
+ * ladder is set by what the junction will actually hold — so it is listed.
+ */
+const ZENER_VOLTAGES: FamilyEntry[] = [
+  '2.4V', '2.7V', '3V', '3.3V', '3.6V', '3.9V', '4.3V', '4.7V', '5.1V', '5.6V',
+  '6.2V', '6.8V', '7.5V', '8.2V', '9.1V', '10V', '11V', '12V', '13V', '15V',
+  '16V', '18V', '20V', '22V', '24V', '27V', '30V', '33V', '36V', '39V',
+].map((v) => [v, { vr: v.replace('V', '') }]);
+
+/** Standard crystal frequencies in MHz, as stocked. */
+const CRYSTAL_FREQUENCIES: FamilyEntry[] = [
+  '1.8432', '2', '3.2768', '3.579545', '4', '4.9152', '6', '7.3728', '8',
+  '10', '11.0592', '12', '12.288', '14.7456', '16', '18.432', '20', '24',
+  '25', '26', '27', '32', '40', '48',
+].map((f) => [`${f}MHz`, { frequency: f }]);
+
+const RESISTOR_DECADES = [1, 10, 100, 1e3, 1e4, 1e5, 1e6];
+
+/** E24, 1R to 10M — the full 5% range, 169 values. */
+const RESISTORS_E24 = series(E24, RESISTOR_DECADES, ohms, 1e7);
+/** E12, same span — what a 0805 or axial part is normally stocked at. */
+const RESISTORS_E12 = series(E12, RESISTOR_DECADES, ohms, 1e7);
+/** E6, for the power packages, where the choice is driven by dissipation. */
+const RESISTORS_E6 = series(E6, RESISTOR_DECADES, ohms, 1e7);
+
+const CHIP_RESISTORS_0603 = family(
+  {
+    name: 'Chip resistor',
+    packageType: '0603',
+    mountingType: 'SMT',
+    attributes: { tolerance: '1%', power: '1/10W', temp_coeff: '100' },
+    reorderLevel: 1000,
+  },
+  RESISTORS_E24,
+);
 
 export const CATALOGUE: CatalogueCategory[] = [
   {
@@ -92,20 +211,21 @@ export const CATALOGUE: CatalogueCategory[] = [
         description: 'Link across a cut track or a configuration strap.',
         reorderLevel: 500,
       },
+      ...CHIP_RESISTORS_0603,
+      // The same span as 0805 chips — easier to hand-solder, 1/8 W. E12
+      // rather than E24: nobody stocks 24 steps per decade in a second package.
       ...family(
         {
           name: 'Chip resistor',
-          packageType: '0603',
+          packageType: '0805',
           mountingType: 'SMT',
-          attributes: { tolerance: '1%', power: '1/10W', temp_coeff: '100' },
-          reorderLevel: 1000,
+          attributes: { tolerance: '1%', power: '1/8W', temp_coeff: '100' },
+          reorderLevel: 500,
         },
-        [
-          '1R', '10R', '22R', '33R', '47R', '100R', '150R', '220R', '330R', '470R',
-          '680R', '1k', '1.5k', '2.2k', '3.3k', '4.7k', '6.8k', '10k', '22k', '33k',
-          '47k', '100k', '220k', '470k', '1M',
-        ],
+        RESISTORS_E12,
       ),
+      // ...and as axial carbon film, for through-hole boards. Looser and
+      // cheaper, which is why it is 5% rather than 1%.
       ...family(
         {
           name: 'Carbon film resistor',
@@ -114,7 +234,30 @@ export const CATALOGUE: CatalogueCategory[] = [
           attributes: { tolerance: '5%', power: '1/4W' },
           reorderLevel: 100,
         },
-        ['100R', '220R', '330R', '470R', '1k', '2.2k', '4.7k', '10k', '47k', '100k'],
+        RESISTORS_E12,
+      ),
+      // 1206 only where the extra 1/4 W is the reason to choose it — current
+      // sense, bleeders, LED series resistors on a higher rail.
+      ...family(
+        {
+          name: 'Chip resistor',
+          packageType: '1206',
+          mountingType: 'SMT',
+          attributes: { tolerance: '1%', power: '1/4W', temp_coeff: '100' },
+          reorderLevel: 200,
+        },
+        RESISTORS_E6,
+      ),
+      // 1 W and 2 W axials, for the cases a chip resistor cannot carry.
+      ...family(
+        {
+          name: 'Metal film resistor',
+          packageType: 'Axial 1W',
+          mountingType: 'THROUGH_HOLE',
+          attributes: { tolerance: '1%', power: '1W' },
+          reorderLevel: 50,
+        },
+        RESISTORS_E6,
       ),
     ],
   },
@@ -128,6 +271,8 @@ export const CATALOGUE: CatalogueCategory[] = [
       TOLERANCE,
     ],
     components: [
+      // C0G/NP0 — the stable dielectric, used where the value matters
+      // (timing, filters). 1pF to 1nF, E12.
       ...family(
         {
           name: 'Ceramic capacitor',
@@ -136,8 +281,9 @@ export const CATALOGUE: CatalogueCategory[] = [
           attributes: { voltage: '50', dielectric: 'C0G/NP0', tolerance: '5%' },
           reorderLevel: 500,
         },
-        ['10pF', '22pF', '33pF', '47pF', '100pF', '220pF', '470pF', '1nF'],
+        series(E12, [1, 10, 100], farads),
       ),
+      // X7R — the bulk of decoupling. 1nF to 1uF, E6.
       ...family(
         {
           name: 'Ceramic capacitor',
@@ -146,8 +292,20 @@ export const CATALOGUE: CatalogueCategory[] = [
           attributes: { voltage: '25', dielectric: 'X7R', tolerance: '10%' },
           reorderLevel: 1000,
         },
-        ['10nF', '22nF', '47nF', '100nF', '220nF', '470nF'],
+        series(E6, [1e3, 1e4, 1e5], farads, 1e6),
       ),
+      // The same X7R span as 0805, for hand assembly and higher voltage.
+      ...family(
+        {
+          name: 'Ceramic capacitor',
+          packageType: '0805',
+          mountingType: 'SMT',
+          attributes: { voltage: '50', dielectric: 'X7R', tolerance: '10%' },
+          reorderLevel: 500,
+        },
+        series(E6, [1e3, 1e4, 1e5], farads, 1e6),
+      ),
+      // X5R above 1uF, where the value trades against size and bias.
       ...family(
         {
           name: 'Ceramic capacitor',
@@ -156,8 +314,19 @@ export const CATALOGUE: CatalogueCategory[] = [
           attributes: { voltage: '16', dielectric: 'X5R', tolerance: '20%' },
           reorderLevel: 500,
         },
-        ['1uF', '2.2uF', '4.7uF', '10uF', '22uF'],
+        ['2.2uF', '4.7uF', '10uF', '22uF'],
       ),
+      ...family(
+        {
+          name: 'Ceramic capacitor',
+          packageType: '1206',
+          mountingType: 'SMT',
+          attributes: { voltage: '25', dielectric: 'X5R', tolerance: '20%' },
+          reorderLevel: 200,
+        },
+        ['4.7uF', '10uF', '22uF', '47uF', '100uF'],
+      ),
+      // The through-hole half: disc ceramics, 10pF to 100nF, E6.
       ...family(
         {
           name: 'Ceramic disc capacitor',
@@ -166,7 +335,19 @@ export const CATALOGUE: CatalogueCategory[] = [
           attributes: { voltage: '50', dielectric: 'Y5V', tolerance: '20%' },
           reorderLevel: 100,
         },
-        ['22pF', '100nF'],
+        series(E6, [10, 100, 1e3, 1e4], farads, 1e5),
+      ),
+      // ...and the multilayer THT part, which holds its value far better than
+      // a disc and is what a decoupling position actually wants.
+      ...family(
+        {
+          name: 'Multilayer ceramic capacitor, through-hole',
+          packageType: 'Radial 2.54mm',
+          mountingType: 'THROUGH_HOLE',
+          attributes: { voltage: '50', dielectric: 'X7R', tolerance: '10%' },
+          reorderLevel: 100,
+        },
+        ['1nF', '10nF', '100nF', '1uF'],
       ),
     ],
   },
@@ -181,6 +362,8 @@ export const CATALOGUE: CatalogueCategory[] = [
       num('life_hours', 'Rated life at 105 °C', 'h'),
     ],
     components: [
+      // 1uF to 4700uF in E6 — the standard radial range, at the three voltage
+      // ratings that cover a 5 V, 12 V and 24 V design.
       ...family(
         {
           name: 'Aluminium electrolytic capacitor',
@@ -189,27 +372,50 @@ export const CATALOGUE: CatalogueCategory[] = [
           attributes: { voltage: '25', tolerance: '20%', life_hours: '2000' },
           reorderLevel: 100,
         },
-        ['1uF', '4.7uF', '10uF', '22uF', '47uF', '100uF', '220uF'],
+        series(E6, [1, 10, 100], (v) => `${trim(v)}uF`, 1000),
       ),
       ...family(
         {
           name: 'Aluminium electrolytic capacitor',
-          packageType: 'Radial 8mm',
+          packageType: 'Radial 10mm',
           mountingType: 'THROUGH_HOLE',
-          attributes: { voltage: '35', tolerance: '20%', life_hours: '2000' },
+          attributes: { voltage: '50', tolerance: '20%', life_hours: '2000' },
           reorderLevel: 50,
         },
-        ['470uF', '1000uF', '2200uF'],
+        ['100uF', '220uF', '470uF', '1000uF', '2200uF', '4700uF'],
       ),
+      // The surface-mount half: V-chip aluminium.
+      ...family(
+        {
+          name: 'Aluminium electrolytic capacitor, SMD',
+          packageType: 'V-chip 6.3mm',
+          mountingType: 'SMT',
+          attributes: { voltage: '25', tolerance: '20%', life_hours: '2000' },
+          reorderLevel: 100,
+        },
+        ['1uF', '4.7uF', '10uF', '22uF', '47uF', '100uF', '220uF', '470uF'],
+      ),
+      // Tantalum, where ESR and height matter more than cost.
       ...family(
         {
           name: 'Tantalum capacitor',
           packageType: 'Case A (1206)',
           mountingType: 'SMT',
-          attributes: { voltage: '16', tolerance: '10%' },
+          attributes: { voltage: '16', tolerance: '10%', esr: '1500' },
           reorderLevel: 100,
         },
-        ['1uF', '10uF'],
+        ['1uF', '2.2uF', '4.7uF', '10uF', '22uF'],
+      ),
+      // Polymer, for the low-ESR positions on a switching rail.
+      ...family(
+        {
+          name: 'Polymer electrolytic capacitor',
+          packageType: 'Case B (2312)',
+          mountingType: 'SMT',
+          attributes: { voltage: '16', tolerance: '20%', esr: '25' },
+          reorderLevel: 50,
+        },
+        ['47uF', '100uF', '220uF', '330uF'],
       ),
     ],
   },
@@ -224,6 +430,7 @@ export const CATALOGUE: CatalogueCategory[] = [
       pick('core', 'Core', ['Ferrite', 'Iron powder', 'Air', 'Shielded ferrite']),
     ],
     components: [
+      // 1uH to 1mH in E6, the standard power-inductor range, in both mountings.
       ...family(
         {
           name: 'Power inductor',
@@ -232,24 +439,47 @@ export const CATALOGUE: CatalogueCategory[] = [
           attributes: { current: '1.5', tolerance: '20%', core: 'Shielded ferrite' },
           reorderLevel: 100,
         },
-        [
-          ['1uH', { current: '3.2', dcr: '35' }],
-          ['2.2uH', { current: '2.4', dcr: '55' }],
-          ['4.7uH', { current: '1.7', dcr: '95' }],
-          ['10uH', { current: '1.2', dcr: '180' }],
-          ['22uH', { current: '0.8', dcr: '380' }],
-          ['47uH', { current: '0.55', dcr: '750' }],
-          ['100uH', { current: '0.38', dcr: '1500' }],
-        ],
+        series(E6, [1, 10, 100], henries, 1e3),
+      ),
+      ...family(
+        {
+          name: 'Radial power inductor',
+          packageType: 'Radial 8mm',
+          mountingType: 'THROUGH_HOLE',
+          attributes: { current: '1.5', tolerance: '10%', core: 'Shielded ferrite' },
+          reorderLevel: 50,
+        },
+        series(E6, [1, 10, 100], henries, 1e3),
+      ),
+      ...family(
+        {
+          name: 'Axial RF choke',
+          packageType: 'Axial 0.25W',
+          mountingType: 'THROUGH_HOLE',
+          attributes: { current: '0.3', tolerance: '10%', core: 'Ferrite' },
+          reorderLevel: 50,
+        },
+        series(E6, [1, 10, 100], henries, 1e3),
+      ),
+      // Ferrite beads are specified by impedance at 100 MHz, not inductance.
+      ...family(
+        {
+          name: 'Ferrite bead',
+          packageType: '0603',
+          mountingType: 'SMT',
+          attributes: { current: '0.5', dcr: '350', core: 'Ferrite' },
+          description: 'Supply-rail noise suppression, not a filter inductor.',
+          reorderLevel: 200,
+        },
+        ['30R@100MHz', '60R@100MHz', '120R@100MHz', '220R@100MHz', '600R@100MHz', '1k@100MHz'],
       ),
       {
-        name: 'Ferrite bead',
+        name: 'Ferrite bead, through-hole',
         value: '600R@100MHz',
-        packageType: '0603',
-        mountingType: 'SMT',
-        attributes: { current: '0.5', dcr: '350', core: 'Ferrite' },
-        description: 'Supply-rail noise suppression, not a filter inductor.',
-        reorderLevel: 200,
+        packageType: 'Axial lead',
+        mountingType: 'THROUGH_HOLE',
+        attributes: { current: '2', dcr: '20', core: 'Ferrite' },
+        reorderLevel: 50,
       },
       {
         name: 'Common-mode choke',
@@ -336,20 +566,29 @@ export const CATALOGUE: CatalogueCategory[] = [
         description: 'Series pair — the usual input clamp on a signal pin.',
         reorderLevel: 100,
       },
+      // The standard Zener ladder, 2.4 V to 39 V. `vr` carries the Zener
+      // voltage, which is what the part is chosen by.
       ...family(
         {
           name: 'Zener diode',
           packageType: 'SOT-23',
           mountingType: 'SMT',
-          attributes: { vr: '0', diode_type: 'Zener', if_avg: '0.25' },
+          attributes: { diode_type: 'Zener', if_avg: '0.25' },
           description: 'Reverse voltage here is the Zener voltage.',
           reorderLevel: 100,
         },
-        [
-          ['BZX84-3V3', { vr: '3.3' }],
-          ['BZX84-5V1', { vr: '5.1' }],
-          ['BZX84-12', { vr: '12' }],
-        ],
+        ZENER_VOLTAGES,
+      ),
+      ...family(
+        {
+          name: 'Zener diode',
+          packageType: 'DO-35',
+          mountingType: 'THROUGH_HOLE',
+          attributes: { diode_type: 'Zener', if_avg: '0.5' },
+          description: 'Reverse voltage here is the Zener voltage.',
+          reorderLevel: 50,
+        },
+        ZENER_VOLTAGES,
       ),
       {
         name: 'TVS diode SMAJ5.0A',
@@ -365,6 +604,68 @@ export const CATALOGUE: CatalogueCategory[] = [
         packageType: 'KBP',
         mountingType: 'THROUGH_HOLE',
         attributes: { vf: '1.1', vr: '1000', if_avg: '3', diode_type: 'Bridge' },
+        reorderLevel: 25,
+      },
+      // The 1N400x rectifier ladder, and its SMD equivalent the M-series —
+      // same die, same ratings, different package.
+      ...family(
+        {
+          name: 'Rectifier diode',
+          packageType: 'DO-41',
+          mountingType: 'THROUGH_HOLE',
+          attributes: { vf: '1.1', if_avg: '1', diode_type: 'Rectifier' },
+          reorderLevel: 100,
+        },
+        [
+          ['1N4001', { vr: '50' }], ['1N4002', { vr: '100' }], ['1N4003', { vr: '200' }],
+          ['1N4004', { vr: '400' }], ['1N4005', { vr: '600' }], ['1N4006', { vr: '800' }],
+        ],
+      ),
+      ...family(
+        {
+          name: 'Rectifier diode, SMD',
+          packageType: 'SMA',
+          mountingType: 'SMT',
+          attributes: { vf: '1.1', if_avg: '1', diode_type: 'Rectifier' },
+          reorderLevel: 100,
+        },
+        [
+          ['M1', { vr: '50' }], ['M4', { vr: '400' }], ['M7', { vr: '1000' }],
+        ],
+      ),
+      // The SS1x/SS2x/SS3x Schottky ladder, pairing with the 1N581x THT parts.
+      ...family(
+        {
+          name: 'Schottky diode, SMD',
+          packageType: 'SMA',
+          mountingType: 'SMT',
+          attributes: { vf: '0.45', diode_type: 'Schottky' },
+          reorderLevel: 100,
+        },
+        [
+          ['SS14', { vr: '40', if_avg: '1' }], ['SS24', { vr: '40', if_avg: '2' }],
+          ['SS26', { vr: '60', if_avg: '2' }], ['SS54', { vr: '40', if_avg: '5' }],
+        ],
+      ),
+      ...family(
+        {
+          name: 'Schottky diode',
+          packageType: 'DO-41',
+          mountingType: 'THROUGH_HOLE',
+          attributes: { vf: '0.45', diode_type: 'Schottky' },
+          reorderLevel: 100,
+        },
+        [
+          ['1N5817', { vr: '20', if_avg: '1' }], ['1N5818', { vr: '30', if_avg: '1' }],
+          ['1N5822', { vr: '40', if_avg: '3' }],
+        ],
+      ),
+      {
+        name: 'TVS diode, through-hole',
+        value: 'P6KE6V8A',
+        packageType: 'DO-15',
+        mountingType: 'THROUGH_HOLE',
+        attributes: { vr: '6.8', if_avg: '1', diode_type: 'TVS' },
         reorderLevel: 25,
       },
     ],
@@ -477,6 +778,71 @@ export const CATALOGUE: CatalogueCategory[] = [
         mountingType: 'SMT',
         attributes: { polarity: 'P-channel', v_max: '30', i_max: '4', rds_on: '60' },
         description: 'Reverse-polarity protection on a supply input.',
+        reorderLevel: 100,
+      },
+      // SOT-23 equivalents of the TO-92 small-signal parts above. Same
+      // function, different package and therefore a different part number —
+      // BC547 does not exist as an SMD, BC847 is what you order instead.
+      {
+        name: 'NPN transistor BC847',
+        value: 'BC847',
+        packageType: 'SOT-23',
+        mountingType: 'SMT',
+        attributes: { polarity: 'NPN', v_max: '45', i_max: '0.1', hfe: '180' },
+        description: 'SMD equivalent of the BC547.',
+        reorderLevel: 200,
+      },
+      {
+        name: 'PNP transistor BC857',
+        value: 'BC857',
+        packageType: 'SOT-23',
+        mountingType: 'SMT',
+        attributes: { polarity: 'PNP', v_max: '45', i_max: '0.1', hfe: '180' },
+        description: 'SMD equivalent of the BC557.',
+        reorderLevel: 200,
+      },
+      {
+        name: 'PNP transistor MMBT3906',
+        value: 'MMBT3906',
+        packageType: 'SOT-23',
+        mountingType: 'SMT',
+        attributes: { polarity: 'PNP', v_max: '40', i_max: '0.2', hfe: '150' },
+        description: 'SMD equivalent of the 2N3906.',
+        reorderLevel: 200,
+      },
+      {
+        name: 'NPN transistor MMBT2222A',
+        value: 'MMBT2222A',
+        packageType: 'SOT-23',
+        mountingType: 'SMT',
+        attributes: { polarity: 'NPN', v_max: '40', i_max: '0.6', hfe: '100' },
+        description: 'SMD equivalent of the 2N2222A.',
+        reorderLevel: 200,
+      },
+      {
+        name: 'N-channel MOSFET, DPAK',
+        value: 'IRFR540N',
+        packageType: 'TO-252 (DPAK)',
+        mountingType: 'SMT',
+        attributes: { polarity: 'N-channel', v_max: '100', i_max: '33', rds_on: '44' },
+        description: 'Surface-mount equivalent of the IRF540N.',
+        reorderLevel: 25,
+      },
+      {
+        name: 'N-channel MOSFET, DPAK',
+        value: 'AOD4184',
+        packageType: 'TO-252 (DPAK)',
+        mountingType: 'SMT',
+        attributes: { polarity: 'N-channel', v_max: '40', i_max: '50', rds_on: '6' },
+        reorderLevel: 25,
+      },
+      {
+        name: 'N-channel MOSFET 2N7000',
+        value: '2N7000',
+        packageType: 'TO-92',
+        mountingType: 'THROUGH_HOLE',
+        attributes: { polarity: 'N-channel', v_max: '60', i_max: '0.2', rds_on: '5000' },
+        description: 'Through-hole counterpart to the small SOT-23 switches.',
         reorderLevel: 100,
       },
     ],
@@ -747,6 +1113,151 @@ export const CATALOGUE: CatalogueCategory[] = [
         attributes: { family: 'Sensor', vcc_min: '3.3', vcc_max: '6', pins: '4' },
         reorderLevel: 20,
       },
+      // SOIC counterparts of the DIP parts above. The DIP part number does not
+      // change package silently — NE555P is the DIP, NE555D the SOIC — so each
+      // is its own component.
+      ...family(
+        {
+          name: 'Timer NE555, SOIC',
+          packageType: 'SOIC-8',
+          mountingType: 'SMT',
+          attributes: { family: 'Timer', vcc_min: '4.5', vcc_max: '16', pins: '8' },
+          reorderLevel: 50,
+        },
+        ['NE555D'],
+      ),
+      {
+        name: 'Dual op-amp LM358, SOIC',
+        value: 'LM358D',
+        packageType: 'SOIC-8',
+        mountingType: 'SMT',
+        attributes: { family: 'Op-amp / comparator', vcc_min: '3', vcc_max: '32', pins: '8' },
+        reorderLevel: 50,
+      },
+      {
+        name: 'Quad op-amp LM324, SOIC',
+        value: 'LM324D',
+        packageType: 'SOIC-14',
+        mountingType: 'SMT',
+        attributes: { family: 'Op-amp / comparator', vcc_min: '3', vcc_max: '32', pins: '14' },
+        reorderLevel: 50,
+      },
+      {
+        name: 'JFET op-amp TL072, SOIC',
+        value: 'TL072D',
+        packageType: 'SOIC-8',
+        mountingType: 'SMT',
+        attributes: { family: 'Op-amp / comparator', vcc_min: '7', vcc_max: '36', pins: '8' },
+        reorderLevel: 50,
+      },
+      {
+        name: 'Shift register 74HC595, SOIC',
+        value: '74HC595D',
+        packageType: 'SOIC-16',
+        mountingType: 'SMT',
+        attributes: { family: 'Logic', vcc_min: '2', vcc_max: '6', pins: '16' },
+        reorderLevel: 50,
+      },
+      {
+        name: 'Shift register 74HC165, SOIC',
+        value: '74HC165D',
+        packageType: 'SOIC-16',
+        mountingType: 'SMT',
+        attributes: { family: 'Logic', vcc_min: '2', vcc_max: '6', pins: '16' },
+        reorderLevel: 50,
+      },
+      {
+        name: 'Hex inverter 74HC14, DIP',
+        value: '74HC14N',
+        packageType: 'DIP-14',
+        mountingType: 'THROUGH_HOLE',
+        attributes: { family: 'Logic', vcc_min: '2', vcc_max: '6', pins: '14' },
+        reorderLevel: 50,
+      },
+      {
+        name: 'Darlington array ULN2003A, SOIC',
+        value: 'ULN2003AD',
+        packageType: 'SOIC-16',
+        mountingType: 'SMT',
+        attributes: { family: 'Driver', vcc_min: '5', vcc_max: '50', pins: '16' },
+        reorderLevel: 50,
+      },
+      {
+        name: 'Microcontroller ATmega328P, TQFP',
+        value: 'ATmega328P-AU',
+        packageType: 'TQFP-32',
+        mountingType: 'SMT',
+        attributes: { family: 'Microcontroller', vcc_min: '1.8', vcc_max: '5.5', pins: '32' },
+        description: 'Surface-mount counterpart of the DIP-28 part.',
+        reorderLevel: 25,
+      },
+      {
+        name: 'Microcontroller ATtiny85, SOIC',
+        value: 'ATtiny85-20SU',
+        packageType: 'SOIC-8',
+        mountingType: 'SMT',
+        attributes: { family: 'Microcontroller', vcc_min: '2.7', vcc_max: '5.5', pins: '8' },
+        reorderLevel: 25,
+      },
+      {
+        name: 'EEPROM 24LC256, SOIC',
+        value: '24LC256-SN',
+        packageType: 'SOIC-8',
+        mountingType: 'SMT',
+        attributes: { family: 'Memory', vcc_min: '2.5', vcc_max: '5.5', pins: '8' },
+        reorderLevel: 25,
+      },
+      {
+        name: 'Real-time clock DS3231, DIP',
+        value: 'DS3231N',
+        packageType: 'DIP-16',
+        mountingType: 'THROUGH_HOLE',
+        attributes: { family: 'Real-time clock', vcc_min: '2.3', vcc_max: '5.5', pins: '16' },
+        reorderLevel: 20,
+      },
+      // The regulator ladder, in both mountings. AMS1117 is SMD-only; the
+      // through-hole equivalent at the same voltage is the LM1117T or 78xx.
+      ...family(
+        {
+          name: 'Linear regulator AMS1117',
+          packageType: 'SOT-223',
+          mountingType: 'SMT',
+          attributes: { family: 'Linear regulator', vcc_min: '4.75', vcc_max: '15', pins: '3' },
+          reorderLevel: 100,
+        },
+        ['AMS1117-1.8', 'AMS1117-2.5', 'AMS1117-5.0'],
+      ),
+      ...family(
+        {
+          name: 'Linear regulator LM1117T',
+          packageType: 'TO-220',
+          mountingType: 'THROUGH_HOLE',
+          attributes: { family: 'Linear regulator', vcc_min: '4.75', vcc_max: '15', pins: '3' },
+          description: 'Through-hole counterpart of the AMS1117.',
+          reorderLevel: 50,
+        },
+        ['LM1117T-1.8', 'LM1117T-2.5', 'LM1117T-3.3', 'LM1117T-5.0'],
+      ),
+      ...family(
+        {
+          name: 'Linear regulator 78xx',
+          packageType: 'TO-220',
+          mountingType: 'THROUGH_HOLE',
+          attributes: { family: 'Linear regulator', vcc_min: '7', vcc_max: '35', pins: '3' },
+          reorderLevel: 50,
+        },
+        ['LM7806', 'LM7809', 'LM7812', 'LM7815'],
+      ),
+      ...family(
+        {
+          name: 'Negative regulator 79xx',
+          packageType: 'TO-220',
+          mountingType: 'THROUGH_HOLE',
+          attributes: { family: 'Linear regulator', pins: '3' },
+          reorderLevel: 25,
+        },
+        ['LM7905', 'LM7912'],
+      ),
     ],
   },
 
@@ -885,6 +1396,73 @@ export const CATALOGUE: CatalogueCategory[] = [
         attributes: { positions: '9', gender: 'Receptacle', current: '0.5' },
         reorderLevel: 20,
       },
+      // The surface-mount half. Headers exist in both mountings at the same
+      // pitch and position count, which is the point — the footprint changes,
+      // the mating connector does not.
+      ...family(
+        {
+          name: 'Pin header, single row, SMD',
+          packageType: 'SMD 2.54mm',
+          mountingType: 'SMT',
+          attributes: { pitch: '2.54mm', gender: 'Male', current: '3' },
+          reorderLevel: 25,
+        },
+        [
+          ['1x4', { positions: '4' }], ['1x6', { positions: '6' }],
+          ['1x8', { positions: '8' }], ['1x10', { positions: '10' }],
+        ],
+      ),
+      ...family(
+        {
+          name: 'Pin header, single row',
+          packageType: '2.00mm',
+          mountingType: 'THROUGH_HOLE',
+          attributes: { pitch: '2.00mm', gender: 'Male', current: '2' },
+          reorderLevel: 25,
+        },
+        [
+          ['1x4', { positions: '4' }], ['1x6', { positions: '6' }],
+          ['1x8', { positions: '8' }], ['1x10', { positions: '10' }],
+        ],
+      ),
+      {
+        name: 'Box header, shrouded, SMD',
+        value: '2x5 SMD',
+        packageType: 'IDC 2.54mm SMD',
+        mountingType: 'SMT',
+        attributes: { pitch: '2.54mm', positions: '10', gender: 'Shrouded', current: '1' },
+        reorderLevel: 20,
+      },
+      ...family(
+        {
+          name: 'JST-PH connector, SMD',
+          packageType: 'JST-PH SMD',
+          mountingType: 'SMT',
+          attributes: { pitch: '2.00mm', gender: 'Male', current: '2' },
+          reorderLevel: 25,
+        },
+        [
+          ['2-pin SMD', { positions: '2' }], ['3-pin SMD', { positions: '3' }],
+          ['4-pin SMD', { positions: '4' }],
+        ],
+      ),
+      {
+        name: 'FFC/FPC connector',
+        value: '0.5mm 10-pos',
+        packageType: 'SMD ZIF',
+        mountingType: 'SMT',
+        attributes: { pitch: '1.00mm', positions: '10', gender: 'Receptacle', current: '0.5' },
+        description: 'Ribbon-cable socket for a display or camera flex.',
+        reorderLevel: 20,
+      },
+      {
+        name: 'Screw terminal block, SMD',
+        value: '2-pos SMD',
+        packageType: '3.50mm SMD',
+        mountingType: 'SMT',
+        attributes: { pitch: '3.96mm', positions: '2', current: '8' },
+        reorderLevel: 25,
+      },
     ],
   },
 
@@ -898,30 +1476,6 @@ export const CATALOGUE: CatalogueCategory[] = [
       pick('osc_type', 'Type', ['Crystal', 'Oscillator', 'Resonator'], true),
     ],
     components: [
-      ...family(
-        {
-          name: 'Quartz crystal',
-          packageType: 'HC-49S',
-          mountingType: 'THROUGH_HOLE',
-          attributes: { frequency: '8', load_cap: '20', stability: '30', osc_type: 'Crystal' },
-          reorderLevel: 50,
-        },
-        [
-          ['8MHz', { frequency: '8' }],
-          ['12MHz', { frequency: '12' }],
-          ['16MHz', { frequency: '16' }],
-          ['20MHz', { frequency: '20' }],
-          ['25MHz', { frequency: '25' }],
-        ],
-      ),
-      {
-        name: 'Quartz crystal',
-        value: '16MHz',
-        packageType: 'SMD 3225',
-        mountingType: 'SMT',
-        attributes: { frequency: '16', load_cap: '18', stability: '20', osc_type: 'Crystal' },
-        reorderLevel: 50,
-      },
       {
         name: 'Watch crystal',
         value: '32.768kHz',
@@ -948,6 +1502,38 @@ export const CATALOGUE: CatalogueCategory[] = [
         attributes: { frequency: '25', stability: '50', osc_type: 'Oscillator' },
         description: 'Powered — drives a clock line directly.',
         reorderLevel: 20,
+      },
+      // The standard crystal frequencies, in both mountings. The odd-looking
+      // ones are not arbitrary: 3.579545 is the NTSC colourburst and 11.0592
+      // divides exactly to common UART baud rates, which is why they are
+      // stocked at all.
+      ...family(
+        {
+          name: 'Quartz crystal, SMD',
+          packageType: 'SMD 3225',
+          mountingType: 'SMT',
+          attributes: { load_cap: '18', stability: '20', osc_type: 'Crystal' },
+          reorderLevel: 50,
+        },
+        CRYSTAL_FREQUENCIES,
+      ),
+      ...family(
+        {
+          name: 'Quartz crystal',
+          packageType: 'HC-49S',
+          mountingType: 'THROUGH_HOLE',
+          attributes: { load_cap: '20', stability: '30', osc_type: 'Crystal' },
+          reorderLevel: 50,
+        },
+        CRYSTAL_FREQUENCIES,
+      ),
+      {
+        name: 'Watch crystal, SMD',
+        value: '32.768kHz SMD',
+        packageType: 'SMD 3215',
+        mountingType: 'SMT',
+        attributes: { frequency: '0.032768', load_cap: '12.5', stability: '20', osc_type: 'Crystal' },
+        reorderLevel: 50,
       },
     ],
   },
@@ -1088,6 +1674,78 @@ export const CATALOGUE: CatalogueCategory[] = [
         description: 'SSD1306, I²C.',
         reorderLevel: 20,
       },
+      // Chip LEDs in the other two packages that get stocked, so the same
+      // colour is available wherever the board needs it.
+      ...family(
+        {
+          name: 'Chip LED',
+          packageType: '0805',
+          mountingType: 'SMT',
+          attributes: { if_typ: '20', intensity: '80' },
+          reorderLevel: 200,
+        },
+        [
+          ['Red', { colour: 'Red', vf: '2' }],
+          ['Green', { colour: 'Green', vf: '2.8' }],
+          ['Blue', { colour: 'Blue', vf: '3' }],
+          ['Yellow', { colour: 'Yellow', vf: '2.1' }],
+          ['White', { colour: 'White', vf: '3.2' }],
+        ],
+      ),
+      ...family(
+        {
+          name: 'Chip LED',
+          packageType: '1206',
+          mountingType: 'SMT',
+          attributes: { if_typ: '20', intensity: '120' },
+          reorderLevel: 100,
+        },
+        [
+          ['Red', { colour: 'Red', vf: '2' }],
+          ['Green', { colour: 'Green', vf: '2.8' }],
+          ['Blue', { colour: 'Blue', vf: '3' }],
+          ['White', { colour: 'White', vf: '3.2' }],
+        ],
+      ),
+      // ...and the THT colours the 5mm run was missing.
+      ...family(
+        {
+          name: 'LED 3mm',
+          packageType: '3mm',
+          mountingType: 'THROUGH_HOLE',
+          attributes: { if_typ: '20', intensity: '100' },
+          reorderLevel: 100,
+        },
+        [
+          ['Blue', { colour: 'Blue', vf: '3.2' }],
+          ['Yellow', { colour: 'Yellow', vf: '2.1' }],
+          ['White', { colour: 'White', vf: '3.2' }],
+        ],
+      ),
+      {
+        name: 'LED 5mm',
+        value: 'Orange',
+        packageType: '5mm',
+        mountingType: 'THROUGH_HOLE',
+        attributes: { colour: 'Orange', vf: '2.1', if_typ: '20', intensity: '200' },
+        reorderLevel: 100,
+      },
+      {
+        name: 'Optocoupler PC817, SMD',
+        value: 'PC817 SMD',
+        packageType: 'SOP-4',
+        mountingType: 'SMT',
+        attributes: { colour: 'Infrared', vf: '1.2', if_typ: '20' },
+        reorderLevel: 50,
+      },
+      {
+        name: 'Phototransistor',
+        value: 'ALS-PT19',
+        packageType: '0805',
+        mountingType: 'SMT',
+        attributes: { colour: 'Infrared', vf: '3.3', if_typ: '1' },
+        reorderLevel: 25,
+      },
     ],
   },
 
@@ -1208,6 +1866,48 @@ export const CATALOGUE: CatalogueCategory[] = [
         attributes: { voltage: '12', current: '0.1', actuation: 'None' },
         reorderLevel: 10,
       },
+      // Surface-mount counterparts — only the 3x6 tactile switch existed.
+      {
+        name: 'Slide switch SPDT, SMD',
+        value: 'SS12D00 SMD',
+        packageType: 'SMD 3-pin',
+        mountingType: 'SMT',
+        attributes: { voltage: '50', current: '0.3', actuation: 'Slide' },
+        reorderLevel: 50,
+      },
+      {
+        name: 'DIP switch, SMD',
+        value: '4-position SMD',
+        packageType: 'SOIC-8',
+        mountingType: 'SMT',
+        attributes: { voltage: '24', current: '0.025', actuation: 'Slide' },
+        reorderLevel: 25,
+      },
+      {
+        name: 'Signal relay, SMD',
+        value: 'G6K-2F-Y 5V',
+        packageType: 'SMD',
+        mountingType: 'SMT',
+        attributes: { voltage: '30', current: '1', actuation: 'Coil', cycles: '100000' },
+        description: 'Low-current signal switching, not mains.',
+        reorderLevel: 20,
+      },
+      {
+        name: 'Magnetic buzzer, SMD',
+        value: '5V active SMD',
+        packageType: 'SMD 8.5mm',
+        mountingType: 'SMT',
+        attributes: { voltage: '5', current: '0.03', actuation: 'None' },
+        reorderLevel: 25,
+      },
+      {
+        name: 'Rotary encoder, SMD',
+        value: 'EC11 SMD',
+        packageType: 'SMD',
+        mountingType: 'SMT',
+        attributes: { voltage: '5', current: '0.01', actuation: 'Rotary', cycles: '30000' },
+        reorderLevel: 20,
+      },
     ],
   },
 
@@ -1279,6 +1979,53 @@ export const CATALOGUE: CatalogueCategory[] = [
         mountingType: 'THROUGH_HOLE',
         attributes: { protection_type: 'NTC thermistor' },
         reorderLevel: 25,
+      },
+      // The surface-mount half, which was missing entirely.
+      ...family(
+        {
+          name: 'Chip fuse',
+          packageType: '1206',
+          mountingType: 'SMT',
+          attributes: { voltage: '63', protection_type: 'Fuse' },
+          reorderLevel: 100,
+        },
+        [
+          ['500mA', { hold_current: '0.5' }],
+          ['1A', { hold_current: '1' }],
+          ['2A', { hold_current: '2' }],
+          ['3A', { hold_current: '3' }],
+        ],
+      ),
+      ...family(
+        {
+          name: 'Resettable fuse (PPTC), chip',
+          packageType: '1812',
+          mountingType: 'SMT',
+          attributes: { voltage: '16', protection_type: 'Resettable fuse' },
+          reorderLevel: 100,
+        },
+        [
+          ['500mA', { hold_current: '0.5' }],
+          ['1.1A', { hold_current: '1.1' }],
+          ['2A', { hold_current: '2' }],
+        ],
+      ),
+      {
+        name: 'Multilayer varistor',
+        value: '26V',
+        packageType: '0805',
+        mountingType: 'SMT',
+        attributes: { voltage: '26', protection_type: 'Varistor' },
+        description: 'Low-voltage transient clamp on a signal or supply pin.',
+        reorderLevel: 50,
+      },
+      {
+        name: 'NTC temperature sensor, chip',
+        value: '10k B3950',
+        packageType: '0603',
+        mountingType: 'SMT',
+        attributes: { protection_type: 'NTC thermistor' },
+        reorderLevel: 50,
       },
     ],
   },

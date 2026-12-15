@@ -46,11 +46,35 @@ fails loudly on that rather than silently updating the first one.
 
 ## The system catalogue
 
-`prisma/catalogue.ts` holds 12 categories and ~197 generic components — the
+`prisma/catalogue.ts` holds 12 categories and ~956 generic components — the
 parts any build draws on, so a fresh install is usable before anyone types a
 part number. `pnpm db:seed:components` writes them with `isSystem: true`.
 Users still add their own components exactly as before; they simply are not the
 only source any more.
+
+**Passive values are generated, not listed.** Resistors, capacitors and
+inductors come in the IEC 60063 preferred series (`E6`/`E12`/`E24` in that
+file), each decade split into 6, 12 or 24 steps. Hand-listing them is how a
+catalogue ends up with gaps, so `series()` expands them and `ohms`, `farads`
+and `henries` format the result. Resistors are E24 from 1R to 10M in 0603, E12
+in 0805 and axial, E6 in the power packages.
+
+**Every part exists in both mountings where that is a real thing.** A BOM line
+asks for "10k 1%" and the board decides whether that arrives as a chip or an
+axial resistor, so both are separate components: same value, different package,
+different SKU. For semiconductors a package change means a different part
+number (`1N4148`/`1N4148W`, `BC547`/`BC847`, `NE555P`/`NE555D`), so those are
+paired explicitly rather than generated.
+
+Two traps the generators walk into, both caught by the seed's own duplicate
+check: overlapping series ends (E12 up to 1nF and E6 from 1nF collide), and the
+fact that **`buildSku` keys on value and package but not dielectric** — an 0805
+X7R 1µF and an 0805 X5R 1µF are two real parts with one SKU, so the ranges are
+arranged not to overlap.
+
+At this size the seed batches: one chunked `findMany` for every SKU it is about
+to write, then one `createMany` per category. The per-component `findUnique` it
+replaced was ~950 sequential round trips to a pooled endpoint.
 
 It is **additive and idempotent**: unlike `seed-demo.ts` it truncates nothing
 and touches no shipment, batch or production row. It also never **adopts** a row
