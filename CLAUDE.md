@@ -208,12 +208,35 @@ app root, not inside `app/`.
   internal to it, and ESLint blocks importing it from any other layer.
   `ConfirmationModal` already exists — a second "are you sure?" is a duplicate.
 
+**Components and Catalogue are two tabs, not one list with a filter.** The
+seeded catalogue is ~950 parts with no stock by definition, so shown together
+the working list opened on hundreds of parts nobody had handled and every
+catalogue row read as understocked inventory — the dashboard counted all ~950
+as low stock, because `onHand 0 <= reorderLevel`. `ComponentsPanel` takes a
+`scope` of `in-use` or `catalogue`; the only query difference is the `inUse`
+flag.
+
+"In use" is defined once, in `shared/db/component-in-use.ts`, as a `Prisma.Sql`
+fragment: has stock, or was added here, or has an assembly-hall bin, or an
+active product's BOM names it. It lives in `shared/` because the components
+list and the dashboard both need it and **a module never imports another
+module's repository**. It refers to the Component table as `c`, so any query
+embedding it must use that alias, and it tests stock with its own `EXISTS`
+rather than a joined subquery so it stays usable from any query.
+
 The components table is **tabbed by category** (`?category=<name>`, matched by
 name so the URL reads). On `All` a row's extra inputs can only be shown
 flattened into one "Properties" cell, since each row's category asks for
-different ones; on a category tab they become real columns, which is the reason
-the tabs exist. Attribute column keys are prefixed `attr:` so a field keyed
-"name" cannot collide with the column above it.
+different ones; on a category tab the **first two** category fields become real
+columns and the rest stay in Properties. Attribute column keys are prefixed
+`attr:` so a field keyed "name" cannot collide with the column above it.
+
+Only the first two because five fields meant eighteen columns. Auto-hiding
+columns whose values are all identical is the tempting alternative and is
+worse: it computes per page, so columns appear and vanish as you paginate.
+Placement is one `formatPlacement` cell rather than three columns, mounting
+rides with the package, and name and value share one Component cell — at 426
+resistors the Name column repeated "Chip resistor" 169 times.
 
 Typography comes from `shared/ui/typography.tsx` (`H1`–`H6`, `P`, `Lead`,
 `Muted`). A raw `<h1>`/`<p>` in a feature means the next type-scale change

@@ -68,6 +68,16 @@ export const listComponentsQuery = pageQuery.extend({
   isActive: boolQuery.optional(),
   /** false narrows the list to what this site added itself. */
   isSystem: boolQuery.optional(),
+  /**
+   * true hides catalogue entries this site has never touched: a component
+   * counts as in use once it holds stock, was added here, has been given a
+   * place in the assembly hall, or an active product's BOM names it.
+   *
+   * The seeded catalogue is ~950 components, so an unfiltered list is a
+   * reference work rather than a stock list. This is what makes the default
+   * view "what we actually handle".
+   */
+  inUse: boolQuery.optional(),
   lowStock: boolQuery.optional(),
   sort: z.enum(['sku', 'name', 'onHand', 'createdAt']).default('sku'),
   dir: sortDir,

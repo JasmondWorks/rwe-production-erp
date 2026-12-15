@@ -122,7 +122,7 @@ export default function Dashboard() {
                     Low stock
                   </span>
                   <p className="text-[12px] text-text-3">
-                    At or below reorder level
+                    In use, at or below reorder level
                   </p>
                 </div>
                 <span

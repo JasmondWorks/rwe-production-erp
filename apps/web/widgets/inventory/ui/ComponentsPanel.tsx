@@ -18,6 +18,7 @@ import {
 } from "@/entities/component";
 import { PlacementFields } from "@/entities/storage";
 import { useAuth } from "@/shared/auth/AuthProvider";
+import { formatPlacement } from "@/shared/lib/placement";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -67,6 +68,9 @@ const dash = <span className="text-text-3">—</span>;
 /** The "no category picked" tab. Not a category id, so it cannot collide. */
 const ALL = "all";
 
+/** Which of the two component screens this panel is rendering. */
+export type ComponentScope = "in-use" | "catalogue";
+
 /**
  * What a system component IS is read-only — the API refuses these fields on a
  * seeded row (SYSTEM_RECORD), so the form must not offer them. Everything else
@@ -75,19 +79,31 @@ const ALL = "all";
 const LOCKED_ON_SYSTEM = "Part of the seeded catalogue — this cannot be changed.";
 
 /**
- * The CATALOGUE half of Inventory: what a component IS, independent of how
- * many are on the shelf.
+ * What a component IS, independent of how many are on the shelf. On-hand and
+ * the low flag are derived from the batches, so this panel never stores a
+ * quantity — it reports what the ledger says.
  *
- * On-hand and the low flag are derived from the batches, so this panel never
- * stores a quantity — it reports what the ledger says.
+ * Rendered in two SCOPES, which are different screens rather than one screen
+ * with a filter:
+ *
+ * - `in-use` is the working inventory — parts this site holds, has placed, has
+ *   added itself, or needs for an active product. This is what "components"
+ *   means when someone is doing their job.
+ * - `catalogue` is the ~950-component reference of standard parts, there so a
+ *   BOM can name any of them without someone typing it first. It is browsed
+ *   and searched, not scrolled.
+ *
+ * Keeping them apart is the point: mixing them made the working list open on
+ * hundreds of parts nobody has ever handled, and made every catalogue entry
+ * look like understocked inventory.
  */
-export function ComponentsPanel() {
+export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }) {
   const { role } = useAuth();
   const canManage = role === "ADMIN" || role === "STORE";
+  const isCatalogue = scope === "catalogue";
 
   const listQuery = useMasterDataQuery();
   const [lowOnly, setLowOnly] = useState(false);
-  const [customOnly, setCustomOnly] = useState(false);
 
   /**
    * The active category tab lives in the URL (jasmond-state), so a link to
@@ -111,7 +127,8 @@ export function ComponentsPanel() {
   const list = componentHooks.useGetAll({
     ...listQuery.query,
     lowStock: lowOnly ? "true" : undefined,
-    isSystem: customOnly ? "false" : undefined,
+    // The whole difference between the two scopes is this one flag.
+    inUse: isCatalogue ? undefined : "true",
     categoryId: activeCategory?.id,
     sort: "sku",
   });
@@ -225,7 +242,55 @@ export function ComponentsPanel() {
    * column that sorts, scans and compares down the page. That is the whole
    * reason the tabs exist.
    */
-  const identityColumns: TableColumn<Component>[] = [
+  /**
+   * A category can ask for up to five extra fields; five more columns is how
+   * the table got to eighteen. The first two get columns of their own — the
+   * field order in `catalogue.ts` is deliberate, so those are the ones that
+   * discriminate (tolerance and power for a resistor, polarity and voltage for
+   * a transistor) — and the rest collapse into one Properties cell.
+   *
+   * Hiding columns whose values happen to be identical was the obvious
+   * alternative and is worse: it computes per page, so a column would appear
+   * and vanish as you paginate.
+   */
+  const SPLIT_AT = 2;
+  const columnFields = activeCategory ? activeFields.slice(0, SPLIT_AT) : [];
+  const restFields = activeCategory ? activeFields.slice(SPLIT_AT) : [];
+
+  const attributeColumns: TableColumn<Component>[] = [
+    ...columnFields.map((field) => ({
+      // Prefixed so a field keyed "name" or "value" cannot collide with a
+      // column above it.
+      key: `attr:${field.key}`,
+      header: field.unit ? `${field.label} (${field.unit})` : field.label,
+      numeric: field.type === "number",
+      cell: (row: Component) => row.attributes[field.key] || dash,
+    })),
+    // On All, every row's category asks for something different, so a flattened
+    // cell is the only honest option.
+    ...(activeCategory && restFields.length === 0
+      ? []
+      : [
+          {
+            key: "attributes",
+            header: "Properties",
+            cell: (row: Component) =>
+              describeAttributes(row, activeCategory ? restFields : fieldsOf(row.category.id)) ||
+              dash,
+          } satisfies TableColumn<Component>,
+        ]),
+  ];
+
+  /**
+   * At 16-18 columns the table was unreadable, and most of the width carried
+   * nothing: the Name column repeated "Chip resistor" for 169 of 426 rows,
+   * rack/location/bin took three columns to say one thing, and reorder level
+   * belongs in the edit form rather than on every row.
+   *
+   * What identifies a component is its SKU, what it is, and its package. The
+   * rest is either derived (stock) or detail.
+   */
+  const columns: readonly TableColumn<Component>[] = [
     {
       key: "sku",
       header: "SKU",
@@ -241,8 +306,19 @@ export function ComponentsPanel() {
         </span>
       ),
     },
-    { key: "name", header: "Name", cell: (row) => row.name },
-    { key: "value", header: "Value", cell: (row) => row.value || dash },
+    {
+      // Name and value were two columns saying one thing. Which of the two
+      // carries the identity depends on the category — "10k" for a resistor,
+      // "STM32F103C8T6" for an MCU — so both are shown, stacked.
+      key: "component",
+      header: "Component",
+      cell: (row) => (
+        <span className="flex flex-col">
+          <span>{row.name}</span>
+          {row.value ? <span className="text-caption text-text-2">{row.value}</span> : null}
+        </span>
+      ),
+    },
     // Redundant on a category tab: every row is in it.
     ...(activeCategory
       ? []
@@ -254,58 +330,44 @@ export function ComponentsPanel() {
           } satisfies TableColumn<Component>,
         ]),
     {
+      // Mounting is a property OF the package, not a separate fact.
       key: "packageType",
       header: "Package",
-      cell: (row) => row.packageType || dash,
-    },
-    {
-      key: "mountingType",
-      header: "Mounting",
       className: "whitespace-nowrap",
-      cell: (row) => (row.mountingType ? MOUNTING_LABELS[row.mountingType] : dash),
+      cell: (row) => {
+        const mounting = row.mountingType ? MOUNTING_LABELS[row.mountingType] : null;
+        if (!row.packageType) return mounting ?? dash;
+        return (
+          <span className="flex flex-col">
+            <span>{row.packageType}</span>
+            {mounting ? <span className="text-caption text-text-2">{mounting}</span> : null}
+          </span>
+        );
+      },
     },
-  ];
-
-  const attributeColumns: TableColumn<Component>[] = activeCategory
-    ? activeFields.map((field) => ({
-        // Prefixed so a field keyed "name" or "value" cannot collide with a
-        // column above it.
-        key: `attr:${field.key}`,
-        header: field.unit ? `${field.label} (${field.unit})` : field.label,
-        numeric: field.type === "number",
-        cell: (row) => row.attributes[field.key] || dash,
-      }))
-    : [
-        {
-          key: "attributes",
-          header: "Properties",
-          cell: (row) => describeAttributes(row, fieldsOf(row.category.id)) || dash,
-        },
-      ];
-
-  const columns: readonly TableColumn<Component>[] = [
-    ...identityColumns,
     ...attributeColumns,
-    { key: "rack", header: "Rack", cell: (row) => row.rack ?? dash },
-    { key: "location", header: "Location", cell: (row) => row.location ?? dash },
-    { key: "bin", header: "Bin", cell: (row) => row.bin ?? dash },
+    {
+      // formatPlacement already renders "R1 › A › 01" everywhere else; three
+      // columns for it here was the table disagreeing with the rest of the app.
+      key: "placement",
+      header: "Location",
+      className: "whitespace-nowrap",
+      cell: (row) => formatPlacement(row) ?? dash,
+    },
     {
       key: "onHand",
       header: "On hand",
       numeric: true,
-      cell: (row) => row.onHand.toLocaleString(),
-    },
-    {
-      key: "openBatchCount",
-      header: "Batches",
-      numeric: true,
-      cell: (row) => row.openBatchCount.toLocaleString(),
-    },
-    {
-      key: "reorderLevel",
-      header: "Reorder at",
-      numeric: true,
-      cell: (row) => row.reorderLevel.toLocaleString(),
+      cell: (row) => (
+        <span className="flex flex-col items-end">
+          <span>{row.onHand.toLocaleString()}</span>
+          {row.openBatchCount > 0 ? (
+            <span className="text-caption text-text-2">
+              {row.openBatchCount} batch{row.openBatchCount === 1 ? "" : "es"}
+            </span>
+          ) : null}
+        </span>
+      ),
     },
     {
       key: "stock",
@@ -339,12 +401,23 @@ export function ComponentsPanel() {
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <Muted className="max-w-prose">
-          A component is a specific type and value within a category. On-hand is
-          the sum of every batch on the shelf. Pick a category to see the columns
-          that category asks for; <strong>All</strong> shows every component in
-          one list.
+          {isCatalogue ? (
+            <>
+              Every standard part the system knows about, so a BOM can name one
+              without typing it first. Give a part a place in the assembly hall,
+              or receive a batch of it, and it moves to{" "}
+              <strong>Components</strong>.
+            </>
+          ) : (
+            <>
+              The parts this site actually handles — anything with stock, a
+              place on a shelf, or a product that needs it. On-hand is the sum
+              of every batch. Looking for something not here? It is in the{" "}
+              <strong>Catalogue</strong>.
+            </>
+          )}
         </Muted>
-        {canManage ? (
+        {canManage && !isCatalogue ? (
           <Button
             size="sm"
             onClick={() => {
@@ -367,19 +440,14 @@ export function ComponentsPanel() {
           onValueChange={listQuery.setSearch}
           className="max-w-xs"
         />
-        <InputGroup
-          label="Only low stock"
-          type="checkbox"
-          value={lowOnly}
-          onCheckedChange={(next) => setLowOnly(next === true)}
-        />
-        <InputGroup
-          label="Hide system components"
-          type="checkbox"
-          value={customOnly}
-          onCheckedChange={(next) => setCustomOnly(next === true)}
-          helpText="Only what this site added itself."
-        />
+        {isCatalogue ? null : (
+          <InputGroup
+            label="Only low stock"
+            type="checkbox"
+            value={lowOnly}
+            onCheckedChange={(next) => setLowOnly(next === true)}
+          />
+        )}
       </div>
 
       {/* One tab per category, each switching the table's columns. A new
@@ -402,7 +470,7 @@ export function ComponentsPanel() {
       </Tabs>
 
       <Table
-        caption="Components"
+        caption={isCatalogue ? "Component catalogue" : "Components in use"}
         columns={columns}
         rows={list.items}
         rowKey={(row) => row.id}
@@ -410,9 +478,13 @@ export function ComponentsPanel() {
         isError={list.isError}
         errorMessage={list.error ?? undefined}
         onRetry={() => void list.refetch()}
-        emptyTitle="No components match"
+        emptyTitle={isCatalogue ? "Nothing in the catalogue matches" : "No components in use yet"}
         emptyDescription={
-          canManage ? "Add a component, then receive a shipment of it into inventory." : undefined
+          isCatalogue
+            ? "Try a different category, or search by SKU, value or part number."
+            : canManage
+              ? "Receive a shipment, give a catalogue part a place on a shelf, or add a component of your own."
+              : undefined
         }
         footer={
           list.meta ? (

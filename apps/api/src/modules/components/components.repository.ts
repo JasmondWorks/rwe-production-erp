@@ -1,5 +1,6 @@
 import { Prisma, type MountingType } from '@prisma/client';
 
+import { COMPONENT_IN_USE } from '../../shared/db/component-in-use.js';
 import { prisma, type Db } from '../../shared/db/prisma.js';
 
 /** A component joined with its derived stock figures. */
@@ -101,6 +102,7 @@ export const componentsRepository = {
       categoryId?: string;
       isActive?: boolean;
       isSystem?: boolean;
+      inUse?: boolean;
       lowStock?: boolean;
     },
     sort: 'sku' | 'name' | 'onHand' | 'createdAt',
@@ -125,6 +127,9 @@ export const componentsRepository = {
     }
     if (filters.isSystem !== undefined) {
       conditions.push(Prisma.sql`c."isSystem" = ${filters.isSystem}`);
+    }
+    if (filters.inUse) {
+      conditions.push(COMPONENT_IN_USE);
     }
     // "Low" means at or below the reorder level (FR-MD / HP-9).
     if (filters.lowStock) {

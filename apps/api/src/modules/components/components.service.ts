@@ -113,6 +113,7 @@ export const componentsService = {
         categoryId: query.categoryId,
         isActive: query.isActive,
         isSystem: query.isSystem,
+        inUse: query.inUse,
         lowStock: query.lowStock,
       },
       query.sort,

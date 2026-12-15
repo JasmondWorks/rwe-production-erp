@@ -1,3 +1,4 @@
+import { COMPONENT_IN_USE } from '../../shared/db/component-in-use.js';
 import { prisma, type Db } from '../../shared/db/prisma.js';
 
 export const dashboardRepository = {
@@ -20,7 +21,7 @@ export const dashboardRepository = {
                COALESCE(SUM(cb."qtyRemaining"), 0)::int AS "onHand"
         FROM "Component" c
         LEFT JOIN "ComponentBatch" cb ON cb."componentId" = c."id"
-        WHERE c."isActive" = true
+        WHERE c."isActive" = true AND ${COMPONENT_IN_USE}
         GROUP BY c."id", c."sku", c."name", c."value", c."reorderLevel"
       ), low AS (
         SELECT *, ("reorderLevel" - "onHand")::int AS "shortfall" FROM stock
