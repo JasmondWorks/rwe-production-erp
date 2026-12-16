@@ -17,6 +17,7 @@ import {
   type MountingType,
 } from "@/entities/component";
 import { PlacementFields } from "@/entities/storage";
+import { AddFromCatalogueModal } from "@/features/inventory/add-from-catalogue";
 import { useAuth } from "@/shared/auth/AuthProvider";
 import { formatPlacement } from "@/shared/lib/placement";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
@@ -142,6 +143,12 @@ export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }
 
   const [editing, setEditing] = useState<Component | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  /**
+   * Adding goes through the catalogue by default, so every property is picked
+   * from a preset. The free-text form below is still reachable, but only via
+   * "Part not in the catalogue?" — it is the exception, not the way in.
+   */
+  const [isPickingFromCatalogue, setIsPickingFromCatalogue] = useState(false);
 
   /**
    * The schema's INPUT type: `unit` and `reorderLevel` carry .default(), so
@@ -431,7 +438,7 @@ export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }
             size="sm"
             onClick={() => {
               setEditing(null);
-              setIsOpen(true);
+              setIsPickingFromCatalogue(true);
             }}
           >
             <Plus />
@@ -506,13 +513,29 @@ export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }
         }
       />
 
+      {isPickingFromCatalogue ? (
+        <AddFromCatalogueModal
+          onClose={() => setIsPickingFromCatalogue(false)}
+          onUseCustom={() => {
+            setIsPickingFromCatalogue(false);
+            setEditing(null);
+            setIsOpen(true);
+          }}
+        />
+      ) : null}
+
       <Modal
         isOpen={isOpen}
         onClose={() => {
           setIsOpen(false);
           setEditing(null);
         }}
-        title={editing ? `Edit ${editing.sku}` : "Add component"}
+        title={editing ? `Edit ${editing.sku}` : "Add a part not in the catalogue"}
+        subtitle={
+          editing
+            ? undefined
+            : "Type it only if the catalogue genuinely lacks it — a value typed by hand is one the next person will not find."
+        }
         className="sm:max-w-[640px]"
         cancelText="Cancel"
         confirmText={isCreating || isUpdating ? "Saving…" : "Save"}
