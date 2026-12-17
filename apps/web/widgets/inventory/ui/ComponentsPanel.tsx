@@ -186,8 +186,20 @@ export function ComponentsPanel() {
    * API rejects anything outside them, so a free input would simply 400.
    */
   const formCategory = categories.items.find((category) => category.id === formCategoryId);
-  const axisOptions = (values: string[] | undefined) =>
-    (values ?? []).map((v) => ({ value: v, label: v }));
+  /**
+   * A select where the category has an option list, plain text where it has
+   * none. An empty list means unconstrained — the API's own rule — and every
+   * user-made category starts that way, since only the seed writes axes. An
+   * empty dropdown here would make such a component impossible to edit.
+   */
+  const axisProps = (values: string[] | undefined, pick: string) =>
+    (values?.length ?? 0) > 0
+      ? {
+          type: "select" as const,
+          options: (values ?? []).map((v) => ({ value: v, label: v })),
+          placeholder: pick,
+        }
+      : { type: "text" as const, placeholder: `${pick} (no preset list yet)` };
   const formCategoryName = categories.items.find(
     (category) => category.id === formCategoryId,
   )?.name;
@@ -568,11 +580,9 @@ export function ComponentsPanel() {
             render={({ field, fieldState }) => (
               <InputGroup
                 label="Name"
-                type="select"
                 required
                 disabled={isLocked || !formCategory}
-                placeholder="Pick a part"
-                options={axisOptions(formCategory?.nameOptions)}
+                {...axisProps(formCategory?.nameOptions, "Pick a part")}
                 value={field.value ?? ""}
                 onValueChange={field.onChange}
                 name={field.name}
@@ -586,10 +596,8 @@ export function ComponentsPanel() {
             render={({ field, fieldState }) => (
               <InputGroup
                 label="Value"
-                type="select"
                 disabled={isLocked || !formCategory}
-                placeholder="Pick a value"
-                options={axisOptions(formCategory?.valueOptions)}
+                {...axisProps(formCategory?.valueOptions, "Pick a value")}
                 value={field.value ?? ""}
                 onValueChange={field.onChange}
                 name={field.name}
@@ -604,10 +612,8 @@ export function ComponentsPanel() {
             render={({ field, fieldState }) => (
               <InputGroup
                 label="Package"
-                type="select"
                 disabled={isLocked || !formCategory}
-                placeholder="Pick a package"
-                options={axisOptions(formCategory?.packageOptions)}
+                {...axisProps(formCategory?.packageOptions, "Pick a package")}
                 value={field.value ?? ""}
                 onValueChange={field.onChange}
                 name={field.name}

@@ -90,6 +90,14 @@ decades is how gaps appear.
 combinations is the 20-million-row problem again, and an ERP records what was
 actually bought rather than policing what could exist.
 
+**An empty option list means unconstrained, and both sides must agree on
+that.** Only the seed writes axes, so every user-made category starts with
+none; `assertComposable` skips a list of length zero, and the add and edit
+forms fall back to a text input rather than rendering an empty dropdown. Get
+this wrong in the UI alone and a user-made category becomes impossible to add a
+component to. `CategoriesPanel` still has no way to EDIT the option lists —
+until it does, a hand-made category stays free-text.
+
 **Option sets live in the database, not the frontend.** A dropdown stops
 someone typing "50 V" in the UI, but nothing stops a request doing it
 directly — `componentsService.assertComposable` rejects a value or package

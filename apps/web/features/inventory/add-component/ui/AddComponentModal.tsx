@@ -107,6 +107,22 @@ export function AddComponentModal({ onClose }: { onClose: () => void }) {
 
   const asOptions = (values: string[]) => values.map((v) => ({ value: v, label: v }));
 
+  /**
+   * An empty option list means the category is UNCONSTRAINED — which is where
+   * every user-made category starts, since only the seed writes axes. The API
+   * says so explicitly (assertComposable skips a list of length zero), so the
+   * form has to agree: rendering an empty dropdown would leave such a category
+   * impossible to add a component to at all.
+   *
+   * "No open-ended input by default" still holds. The seeded categories always
+   * have options; free text appears only where there is genuinely nothing to
+   * choose from yet.
+   */
+  const axisProps = (options: string[] | undefined, placeholder: string) =>
+    (options?.length ?? 0) > 0
+      ? { type: "select" as const, options: asOptions(options ?? []), placeholder }
+      : { type: "text" as const, placeholder: `${placeholder} (no preset list yet)` };
+
   return (
     <Modal
       isOpen
@@ -138,31 +154,25 @@ export function AddComponentModal({ onClose }: { onClose: () => void }) {
           />
           <InputGroup
             label="Part"
-            type="select"
             required
             disabled={!category}
-            placeholder={category ? "Pick a part" : "Pick a category first"}
-            options={asOptions(category?.nameOptions ?? [])}
+            {...axisProps(category?.nameOptions, category ? "Pick a part" : "Pick a category first")}
             value={name}
             onValueChange={setName}
           />
           <InputGroup
             label="Value"
-            type="select"
             required
             disabled={!category}
-            placeholder={category ? "Pick a value" : "Pick a category first"}
-            options={asOptions(category?.valueOptions ?? [])}
+            {...axisProps(category?.valueOptions, category ? "Pick a value" : "Pick a category first")}
             value={value}
             onValueChange={setValue}
           />
           <InputGroup
             label="Package"
-            type="select"
             required
             disabled={!category}
-            placeholder={category ? "Pick a package" : "Pick a category first"}
-            options={asOptions(category?.packageOptions ?? [])}
+            {...axisProps(category?.packageOptions, category ? "Pick a package" : "Pick a category first")}
             value={packageType}
             onValueChange={setPackageType}
           />
@@ -183,10 +193,16 @@ export function AddComponentModal({ onClose }: { onClose: () => void }) {
             <InputGroup
               key={field.key}
               label={field.unit ? `${field.label} (${field.unit})` : field.label}
-              type="select"
               required={field.required}
-              placeholder={`Pick a ${field.label.toLowerCase()}`}
-              options={asOptions(field.options ?? [])}
+              // A category someone defined by hand may still have a text or
+              // number field; only the seeded ones are all closed lists.
+              {...((field.options?.length ?? 0) > 0
+                ? {
+                    type: "select" as const,
+                    options: asOptions(field.options ?? []),
+                    placeholder: `Pick a ${field.label.toLowerCase()}`,
+                  }
+                : { type: field.type, step: field.type === "number" ? "any" : undefined })}
               value={attributes[field.key] ?? ""}
               onValueChange={(next) =>
                 setAttributes((current) => ({ ...current, [field.key]: next }))
