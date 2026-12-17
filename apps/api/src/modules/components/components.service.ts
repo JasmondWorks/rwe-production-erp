@@ -33,7 +33,6 @@ function toComponentResponse(row: ComponentRow): ComponentResponse {
     description: row.description,
     unit: row.unit,
     reorderLevel: row.reorderLevel,
-    isSystem: row.isSystem,
     isActive: row.isActive,
     onHand: row.onHand,
     openBatchCount: row.openBatchCount,
@@ -51,46 +50,6 @@ function validAttributes(
   const { values, problems } = checkAttributes(fields, input);
   if (problems[0]) throw new ValidationError(problems, problems[0].message);
   return values;
-}
-
-/**
- * What a system component IS cannot be edited — the seeded catalogue is shared
- * vocabulary, and a renamed or re-categorised entry silently changes the
- * meaning of every batch and BOM line already pointing at it. Everything
- * omitted here is this SITE's fact about the part rather than the part itself:
- * where it sits, which MPN is actually bought, the reorder level, the note.
- */
-const LOCKED_ON_SYSTEM = [
-  'categoryId',
-  'name',
-  'value',
-  'packageType',
-  'mountingType',
-  'attributes',
-  'unit',
-] as const;
-
-function assertSystemEditable(
-  existing: { sku: string; isSystem: boolean },
-  patch: UpdateComponentBody,
-): void {
-  if (!existing.isSystem) return;
-
-  const locked = LOCKED_ON_SYSTEM.filter((field) => patch[field] !== undefined);
-  if (locked.length > 0) {
-    throw new ConflictError(
-      'SYSTEM_RECORD',
-      `${existing.sku} is a system component: ${locked.join(', ')} cannot be changed. ` +
-        'Add your own component instead.',
-      locked.map((field) => ({ in: 'body', path: field, message: 'Read-only on a system component' })),
-    );
-  }
-  if (patch.isActive === false) {
-    throw new ConflictError(
-      'SYSTEM_RECORD',
-      `${existing.sku} is a system component and cannot be deactivated`,
-    );
-  }
 }
 
 /**
@@ -145,8 +104,6 @@ export const componentsService = {
         q: query.q,
         categoryId: query.categoryId,
         isActive: query.isActive,
-        isSystem: query.isSystem,
-        inUse: query.inUse,
         lowStock: query.lowStock,
       },
       query.sort,
@@ -218,7 +175,6 @@ export const componentsService = {
   async update(id: string, patch: UpdateComponentBody): Promise<ComponentResponse> {
     const existing = await componentsRepository.findById(id);
     if (!existing) throw new NotFoundError('NOT_FOUND', 'No such component');
-    assertSystemEditable(existing, patch);
 
     // A category change invalidates the old category's values, so they are
     // re-checked against the new one even when the patch sends none.

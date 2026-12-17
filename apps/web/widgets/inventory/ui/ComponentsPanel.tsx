@@ -5,7 +5,7 @@ import { useQueryState } from "nuqs";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
-import { Lock, Pencil, Plus, Search } from "lucide-react";
+import { Pencil, Plus, Search } from "lucide-react";
 
 import { categoryHooks, type CategoryField } from "@/entities/category";
 import {
@@ -68,13 +68,6 @@ const dash = <span className="text-text-3">—</span>;
 
 /** The "no category picked" tab. Not a category id, so it cannot collide. */
 const ALL = "all";
-
-/**
- * What a system component IS is read-only — the API refuses these fields on a
- * seeded row (SYSTEM_RECORD), so the form must not offer them. Everything else
- * is this site's own fact about the part and stays editable.
- */
-const LOCKED_ON_SYSTEM = "Part of the seeded catalogue — this cannot be changed.";
 
 /**
  * What a component IS, independent of how many are on the shelf. On-hand and
@@ -204,14 +197,6 @@ export function ComponentsPanel() {
     (category) => category.id === formCategoryId,
   )?.name;
 
-  /**
-   * Editing a seeded component: the API rejects any change to its identity with
-   * SYSTEM_RECORD, so those inputs are shown read-only rather than letting
-   * someone type into a field that will bounce. Placement, MPN, reorder level
-   * and the description stay open — those are this site's facts, not the part's.
-   */
-  const isLocked = editing?.isSystem === true;
-
   const onSubmit = async (values: CreateComponentValues) => {
     // The form remembers values typed under a category picked earlier; only
     // the chosen one's fields are sent.
@@ -319,16 +304,7 @@ export function ComponentsPanel() {
       key: "sku",
       header: "SKU",
       primary: true,
-      cell: (row) => (
-        <span className="flex items-center gap-2">
-          <span className="font-mono text-caption">{row.sku}</span>
-          {row.isSystem ? (
-            <Badge variant="secondary" title="Part of the seeded catalogue">
-              System
-            </Badge>
-          ) : null}
-        </span>
-      ),
+      cell: (row) => <span className="font-mono text-caption">{row.sku}</span>,
     },
     {
       // Name and value were two columns saying one thing. Which of the two
@@ -533,18 +509,6 @@ export function ComponentsPanel() {
             </Alert>
           ) : null}
 
-          {isLocked ? (
-            <Alert className="sm:col-span-2">
-              <Lock className="size-4" aria-hidden />
-              <AlertDescription>
-                {editing?.sku} is a system component. What it IS cannot be changed —
-                every batch and BOM line already points at this description. Its
-                location, part number, reorder level and notes are yours to set; for
-                anything else, add your own component.
-              </AlertDescription>
-            </Alert>
-          ) : null}
-
           <Controller
             control={form.control}
             name="categoryId"
@@ -558,16 +522,9 @@ export function ComponentsPanel() {
                   value: category.id,
                   label: category.name,
                 }))}
-                disabled={isLocked}
                 value={field.value}
                 onValueChange={field.onChange}
-                helpText={
-                  isLocked
-                    ? LOCKED_ON_SYSTEM
-                    : editing
-                      ? undefined
-                      : "The SKU is generated when you save."
-                }
+                helpText={editing ? undefined : "The SKU is generated when you save."}
                 name={field.name}
                 error={fieldState.error?.message}
               />
@@ -581,7 +538,7 @@ export function ComponentsPanel() {
               <InputGroup
                 label="Name"
                 required
-                disabled={isLocked || !formCategory}
+                disabled={!formCategory}
                 {...axisProps(formCategory?.nameOptions, "Pick a part")}
                 value={field.value ?? ""}
                 onValueChange={field.onChange}
@@ -596,12 +553,11 @@ export function ComponentsPanel() {
             render={({ field, fieldState }) => (
               <InputGroup
                 label="Value"
-                disabled={isLocked || !formCategory}
+                disabled={!formCategory}
                 {...axisProps(formCategory?.valueOptions, "Pick a value")}
                 value={field.value ?? ""}
                 onValueChange={field.onChange}
                 name={field.name}
-                helpText={isLocked ? LOCKED_ON_SYSTEM : undefined}
                 error={fieldState.error?.message}
               />
             )}
@@ -612,7 +568,7 @@ export function ComponentsPanel() {
             render={({ field, fieldState }) => (
               <InputGroup
                 label="Package"
-                disabled={isLocked || !formCategory}
+                disabled={!formCategory}
                 {...axisProps(formCategory?.packageOptions, "Pick a package")}
                 value={field.value ?? ""}
                 onValueChange={field.onChange}
@@ -628,7 +584,6 @@ export function ComponentsPanel() {
               <InputGroup
                 label="Mounting type"
                 type="select"
-                disabled={isLocked}
                 placeholder="Not set"
                 options={withNotSet(
                   Object.entries(MOUNTING_LABELS).map(([value, label]) => ({ value, label })),
@@ -684,8 +639,7 @@ export function ComponentsPanel() {
                       type={categoryField.type}
                       step={categoryField.type === "number" ? "any" : undefined}
                       required={categoryField.required}
-                      disabled={isLocked}
-                      options={categoryField.required ? choices : withNotSet(choices)}
+                            options={categoryField.required ? choices : withNotSet(choices)}
                       value={field.value ?? ""}
                       onValueChange={(next) => field.onChange(next === NOT_SET ? "" : next)}
                       name={field.name}
@@ -705,7 +659,6 @@ export function ComponentsPanel() {
           <InputGroup
             label="Unit"
             required
-            disabled={isLocked}
             error={form.formState.errors.unit?.message}
             {...form.register("unit")}
           />

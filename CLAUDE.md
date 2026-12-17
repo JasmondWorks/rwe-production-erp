@@ -73,12 +73,15 @@ someone has composed one.
 Two consequences worth knowing:
 
 - **There is no catalogue/in-use split any more.** Every component row is one
-  somebody chose, so the Catalogue tab, the `inUse` filter and the retirement
-  pass are gone. `COMPONENT_IN_USE` survives only because the dashboard still
-  guards against counting seeded rows left over from the old model.
-- **`Component.isSystem` is inert but must stay for now.** The seed's cleanup
-  finds the old rows with `where: { isSystem: true }`, so the column cannot be
-  dropped until that has run everywhere. Removing it is a follow-up.
+  somebody chose, so the Catalogue tab, the `inUse` filter, the retirement pass
+  and `COMPONENT_IN_USE` are all gone — the dashboard counts active components
+  again, as it did before the seeded catalogue existed.
+- **`Component.isSystem` is gone too**, along with the SYSTEM_RECORD guard on
+  components. Nothing creates a system component any more. A seeded row that
+  survived the cleanup did so because history references it or someone binned
+  it, and is now an ordinary component, which is what it always was in
+  practice. `Category.isSystem` is unaffected and still locks a seeded
+  category's name, fields and option sets.
 
 **Passive values are still generated, not listed.** Resistors, capacitors and
 inductors come in the IEC 60063 preferred series (`E6`/`E12`/`E24`), expanded
@@ -111,8 +114,9 @@ another with the same value and package; `skuVariant` feeds it into `buildSku`,
 giving `RES-10K-0603-1PCT` beside `RES-10K-0603-5PCT`. `segment()` maps `%` to
 `PCT`, which it previously stripped as punctuation.
 
-`isSystem` on a CATEGORY still means its name, fields and option sets are
-read-only, enforced in the service layer as 409 `SYSTEM_RECORD`.
+`isSystem` on a CATEGORY means its name, fields and option sets are read-only,
+enforced in the service layer as 409 `SYSTEM_RECORD`. There is no such flag on
+a component.
 
 ## Layout
 

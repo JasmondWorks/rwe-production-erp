@@ -66,18 +66,6 @@ export const listComponentsQuery = pageQuery.extend({
   q: z.string().trim().max(100).optional(),
   categoryId: id.optional(),
   isActive: boolQuery.optional(),
-  /** false narrows the list to what this site added itself. */
-  isSystem: boolQuery.optional(),
-  /**
-   * true hides catalogue entries this site has never touched: a component
-   * counts as in use once it holds stock, was added here, has been given a
-   * place in the assembly hall, or an active product's BOM names it.
-   *
-   * The seeded catalogue is ~950 components, so an unfiltered list is a
-   * reference work rather than a stock list. This is what makes the default
-   * view "what we actually handle".
-   */
-  inUse: boolQuery.optional(),
   lowStock: boolQuery.optional(),
   sort: z.enum(['sku', 'name', 'onHand', 'createdAt']).default('sku'),
   dir: sortDir,
@@ -97,11 +85,6 @@ export const componentResponse = z.object({
   description: z.string().nullable(),
   unit: z.string(),
   reorderLevel: z.number(),
-  /**
-   * Part of the seeded catalogue: identity is read-only and it cannot be
-   * deactivated. Placement, MPN, description and reorder level stay editable.
-   */
-  isSystem: z.boolean(),
   isActive: z.boolean(),
   /** Derived: the sum of qtyRemaining across this component's batches. */
   onHand: z.number(),

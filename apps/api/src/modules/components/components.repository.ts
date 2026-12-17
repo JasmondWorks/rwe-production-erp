@@ -1,6 +1,5 @@
 import { Prisma, type MountingType } from '@prisma/client';
 
-import { COMPONENT_IN_USE } from '../../shared/db/component-in-use.js';
 import { prisma, type Db } from '../../shared/db/prisma.js';
 
 /** A component joined with its derived stock figures. */
@@ -21,7 +20,6 @@ export interface ComponentRow {
   description: string | null;
   unit: string;
   reorderLevel: number;
-  isSystem: boolean;
   isActive: boolean;
   onHand: number;
   openBatchCount: number;
@@ -45,7 +43,7 @@ const SELECT_WITH_STOCK = Prisma.sql`
     c."id", c."sku", c."categoryId", cat."name" AS "categoryName",
     c."name", c."value", c."packageType", c."mpn", c."description",
     c."mountingType", c."attributes", rk."name" AS "rack", lo."name" AS "location", bn."name" AS "bin",
-    c."unit", c."reorderLevel", c."isSystem", c."isActive", c."createdAt", c."updatedAt",
+    c."unit", c."reorderLevel", c."isActive", c."createdAt", c."updatedAt",
     COALESCE(s."onHand", 0) AS "onHand",
     COALESCE(s."openBatchCount", 0) AS "openBatchCount"
   FROM "Component" c
@@ -101,8 +99,6 @@ export const componentsRepository = {
       q?: string;
       categoryId?: string;
       isActive?: boolean;
-      isSystem?: boolean;
-      inUse?: boolean;
       lowStock?: boolean;
     },
     sort: 'sku' | 'name' | 'onHand' | 'createdAt',
@@ -124,12 +120,6 @@ export const componentsRepository = {
     }
     if (filters.isActive !== undefined) {
       conditions.push(Prisma.sql`c."isActive" = ${filters.isActive}`);
-    }
-    if (filters.isSystem !== undefined) {
-      conditions.push(Prisma.sql`c."isSystem" = ${filters.isSystem}`);
-    }
-    if (filters.inUse) {
-      conditions.push(COMPONENT_IN_USE);
     }
     // "Low" means at or below the reorder level (FR-MD / HP-9).
     if (filters.lowStock) {
