@@ -3,9 +3,13 @@
 import { useMemo, useState } from "react";
 
 import { categoryHooks, type Category } from "@/entities/category";
-import { componentHooks, type MountingType } from "@/entities/component";
+import { componentHooks, type Component, type MountingType } from "@/entities/component";
+import { usePartLookup, type PartLookupResult } from "@/entities/part-lookup";
 import { PlacementFields, type PlacementValues } from "@/entities/storage";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
+import { Search } from "lucide-react";
+
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { InputGroup } from "@/shared/ui/input-group";
 import Modal from "@/shared/ui/modal";
@@ -35,7 +39,18 @@ const MOUNTING_OPTIONS: { value: MountingType; label: string }[] = [
  * which no manufacturer makes — encoding each maker's real combinations is the
  * 20-million-row problem again, and an ERP records what was actually bought.
  */
-export function AddComponentModal({ onClose }: { onClose: () => void }) {
+export function AddComponentModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  /**
+   * The component that was just composed. Intake uses it to select the part
+   * straight away — having composed it, hunting for it in the picker is a
+   * step nobody should have to take.
+   */
+  onCreated?: (component: Component) => void;
+}) {
   const categories = categoryHooks.useGetAll({ isActive: "true", limit: 100 });
   const { create, isCreating } = componentHooks.useCreate();
 
@@ -53,6 +68,8 @@ export function AddComponentModal({ onClose }: { onClose: () => void }) {
   const [reorderLevel, setReorderLevel] = useState("0");
   const [mpn, setMpn] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [lookupQuery, setLookupQuery] = useState("");
+  const lookup = usePartLookup();
 
   const category: Category | undefined = useMemo(
     () => categories.items.find((c) => c.id === categoryId),
@@ -99,6 +116,7 @@ export function AddComponentModal({ onClose }: { onClose: () => void }) {
         ...(mpn.trim() ? { mpn: mpn.trim() } : {}),
       });
       toast.success(`Added as ${created.sku}`);
+      onCreated?.(created);
       onClose();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not save");
@@ -106,6 +124,49 @@ export function AddComponentModal({ onClose }: { onClose: () => void }) {
   };
 
   const asOptions = (values: string[]) => values.map((v) => ({ value: v, label: v }));
+
+  /**
+   * Takes what the distributor said and fills in only the parts of it this
+   * system can actually represent.
+   *
+   * A suggested value is used ONLY if the category offers it. Mouser spells
+   * things its own way and its attribute units vary by manufacturer, so a
+   * value outside the option set cannot be selected — pre-filling it would put
+   * the form in a state that looks chosen but submits blank. Anything that
+   * does not match is left for a person to pick, which is also the honest
+   * signal that the guess was not good enough.
+   */
+  const applySuggestion = (part: PartLookupResult) => {
+    const target = part.categoryName
+      ? categories.items.find((c) => c.name === part.categoryName)
+      : undefined;
+    const next = target ?? category;
+    if (!next) {
+      setError(`Could not tell which category ${part.mpn} belongs to — pick one and try again.`);
+      return;
+    }
+
+    const offered = (options: string[], suggested: string | null) =>
+      suggested && (options.length === 0 || options.includes(suggested)) ? suggested : "";
+
+    if (next.id !== categoryId) {
+      setCategoryId(next.id);
+      setName("");
+    }
+    setValue(offered(next.valueOptions, part.value));
+    setPackageType(offered(next.packageOptions, part.packageType));
+    setMountingType(part.mountingType ?? "");
+    setAttributes(
+      Object.fromEntries(
+        next.fields.flatMap((field) => {
+          const picked = offered(field.options ?? [], part.attributes[field.key] ?? null);
+          return picked ? [[field.key, picked]] : [];
+        }),
+      ),
+    );
+    if (part.mpn) setMpn(part.mpn);
+    setError(null);
+  };
 
   /**
    * An empty option list means the category is UNCONSTRAINED — which is where
@@ -140,6 +201,77 @@ export function AddComponentModal({ onClose }: { onClose: () => void }) {
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
+        ) : null}
+
+        {/* Looking the part up is a shortcut, not the way in: the fields below
+            work unchanged when no key is configured or Mouser is unreachable,
+            because logging a delivery cannot wait on a third party. */}
+        {lookup.isAvailable ? (
+          <section className="flex flex-col gap-3 rounded-md border border-card-line bg-card-fill p-4">
+            <div className="flex flex-col gap-1">
+              <H3 className="text-body">Look it up</H3>
+              <Muted>
+                Search by part number and the choices below are filled in for you.
+                Check them before saving — only values this system already knows
+                are carried across.
+              </Muted>
+            </div>
+            <div className="flex items-end gap-2">
+              <InputGroup
+                label="Part number"
+                placeholder="RC0603FR-0710KL"
+                value={lookupQuery}
+                onValueChange={setLookupQuery}
+                className="flex-1"
+                inputClassName="font-mono"
+                // Searching on Enter rather than per keystroke: the whole site
+                // shares 1,000 lookups a day.
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    lookup.search(lookupQuery);
+                  }
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={lookupQuery.trim().length < 2 || lookup.isSearching}
+                onClick={() => lookup.search(lookupQuery)}
+              >
+                <Search className="size-4" />
+                {lookup.isSearching ? "Searching…" : "Search"}
+              </Button>
+            </div>
+
+            {lookup.error ? <Muted>{lookup.error}</Muted> : null}
+            {lookup.isEmpty ? <Muted>Nothing matched. Compose it below instead.</Muted> : null}
+
+            {lookup.parts.length > 0 ? (
+              <ul className="flex flex-col gap-2">
+                {lookup.parts.map((part) => (
+                  <li key={part.mpn}>
+                    <button
+                      type="button"
+                      onClick={() => applySuggestion(part)}
+                      className="flex w-full flex-col gap-0.5 rounded-md border border-card-line bg-base px-3 py-2 text-left transition-colors hover:border-card-line-strong hover:bg-card-hover"
+                    >
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-caption">{part.mpn}</span>
+                        {part.manufacturer ? (
+                          <Badge variant="secondary">{part.manufacturer}</Badge>
+                        ) : null}
+                        {part.categoryName ? <Badge variant="outline">{part.categoryName}</Badge> : null}
+                      </span>
+                      {part.description ? (
+                        <span className="text-caption text-text-2">{part.description}</span>
+                      ) : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
         ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2">
