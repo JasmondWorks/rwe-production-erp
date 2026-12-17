@@ -35,6 +35,17 @@ export const categoryField = z
      */
     options: z.array(text(60)).max(60).optional(),
     required: z.boolean(),
+    /**
+     * Whether this field distinguishes one part from another with the same
+     * value and package, and so belongs in the generated SKU.
+     *
+     * A 10k 0603 at 1% and at 5% are different parts that are bought
+     * separately and must not collapse into one row. Tolerance on a resistor
+     * and voltage rating on a capacitor are the usual cases; most fields are
+     * descriptive and stay out, because a SKU carrying every rating is
+     * unreadable.
+     */
+    inSku: z.boolean().optional(),
   })
   .strict()
   .refine((f) => f.type !== 'select' || (f.options?.length ?? 0) > 0, {

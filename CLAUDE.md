@@ -77,11 +77,31 @@ different SKU. For semiconductors a package change means a different part
 number (`1N4148`/`1N4148W`, `BC547`/`BC847`, `NE555P`/`NE555D`), so those are
 paired explicitly rather than generated.
 
-Two traps the generators walk into, both caught by the seed's own duplicate
-check: overlapping series ends (E12 up to 1nF and E6 from 1nF collide), and the
-fact that **`buildSku` keys on value and package but not dielectric** — an 0805
-X7R 1µF and an 0805 X5R 1µF are two real parts with one SKU, so the ranges are
-arranged not to overlap.
+**The same part exists at several ratings.** A 10k 0603 is sold at 1% and at
+5%; a 100µF radial at 16 V, 25 V and 50 V. Those are bought and stocked
+separately, so each is its own component. A `CategoryField` marked `inSku`
+says the field discriminates, and `skuVariant` feeds its value into
+`buildSku` — `RES-10K-0603-1PCT` beside `RES-10K-0603-5PCT`. Only three fields
+carry it: resistor tolerance, and the voltage rating on both capacitor
+categories. A SKU listing every rating is unreadable, and for semiconductors a
+rating change is already a different part number.
+
+This is **not** a cartesian product. Every combination of value, package,
+tolerance, dielectric and voltage would be tens of thousands of rows, most of
+them parts that do not physically exist — there is no 1µF C0G 0603 50V. The
+ranges are the ones actually stocked.
+
+One trap the generators walk into, caught by the seed's own duplicate check:
+overlapping series ends, where E12 running up to 1nF meets E6 starting at 1nF.
+Note too that `buildSku` still ignores **dielectric**, so an 0805 X7R 1µF and
+an 0805 X5R 1µF would collide; the ranges are arranged not to overlap rather
+than marking it `inSku`.
+
+The seed **retires** what the catalogue no longer produces — otherwise editing
+`catalogue.ts` leaves the old row behind forever and `isSystem` blocks
+deactivating it. It deletes only rows nothing refers to: a component named by a
+batch, BOM, movement or production run is history and is kept, and so is one a
+user has placed in a bin. Anything kept is reported by SKU.
 
 At this size the seed batches: one chunked `findMany` for every SKU it is about
 to write, then one `createMany` per category. The per-component `findUnique` it

@@ -19,7 +19,7 @@ import { Prisma } from '@prisma/client';
 
 import { prisma } from '../src/shared/db/prisma.js';
 import { checkAttributes } from '../src/modules/components/attributes.js';
-import { buildSku } from '../src/modules/components/sku.js';
+import { buildSku, skuVariant } from '../src/modules/components/sku.js';
 
 import { CATALOGUE, type CatalogueCategory, type CatalogueComponent } from './catalogue.js';
 
@@ -28,6 +28,7 @@ interface Tally {
   categoriesPresent: number;
   componentsAdded: number;
   componentsPresent: number;
+  retired: number;
   skipped: string[];
 }
 
@@ -72,6 +73,9 @@ const skuFor = (category: CatalogueCategory, component: CatalogueComponent) =>
     name: component.name,
     value: component.value,
     packageType: component.packageType,
+    // Without this a 10k 0603 at 1% and at 5% are one SKU and the second
+    // silently never gets created.
+    variant: skuVariant(category.fields, component.attributes ?? {}),
   });
 
 /**
@@ -174,6 +178,65 @@ async function seedCategory(
   }
 }
 
+/**
+ * Removes system components the catalogue no longer produces.
+ *
+ * Editing catalogue.ts — correcting a value, adding a rating that changes a
+ * SKU — otherwise leaves the old row behind forever, and `isSystem` blocks
+ * deactivating it through the UI, so the catalogue would only ever grow
+ * wrong.
+ *
+ * It deletes ONLY rows nothing refers to. A component named by a batch, a BOM,
+ * a movement or a production run is history and is kept whatever the catalogue
+ * now says; so is one a user has placed in a bin, because that placement is
+ * their decision and not ours to discard. Anything kept is reported by name.
+ */
+async function retireWithdrawn(validSkus: Set<string>, tally: Tally): Promise<void> {
+  const system = await prisma.component.findMany({
+    where: { isSystem: true },
+    select: { id: true, sku: true, binId: true },
+  });
+  const withdrawn = system.filter((row) => !validSkus.has(row.sku));
+  if (withdrawn.length === 0) return;
+
+  const ids = withdrawn.map((row) => row.id);
+  const referenced = new Set<string>();
+  // Placement is a decision someone made about this part; treat it as a
+  // reference so the row survives.
+  for (const row of withdrawn) if (row.binId !== null) referenced.add(row.id);
+
+  for (let i = 0; i < ids.length; i += 500) {
+    const slice = ids.slice(i, i + 500);
+    const where = { componentId: { in: slice } };
+    const [batches, boms, movements, runBoms, runSources] = await Promise.all([
+      prisma.componentBatch.findMany({ where, select: { componentId: true } }),
+      prisma.bomItem.findMany({ where, select: { componentId: true } }),
+      prisma.componentMovement.findMany({ where, select: { componentId: true } }),
+      prisma.productionBomItem.findMany({ where, select: { componentId: true } }),
+      prisma.productionBatchSource.findMany({ where, select: { componentId: true } }),
+    ]);
+    for (const rows of [batches, boms, movements, runBoms, runSources]) {
+      for (const row of rows) referenced.add(row.componentId);
+    }
+  }
+
+  const removable = withdrawn.filter((row) => !referenced.has(row.id));
+  for (const row of withdrawn) {
+    if (referenced.has(row.id)) {
+      tally.skipped.push(
+        `${row.sku} is no longer in the catalogue but is referenced or placed — kept`,
+      );
+    }
+  }
+
+  if (removable.length > 0) {
+    const { count } = await prisma.component.deleteMany({
+      where: { id: { in: removable.map((row) => row.id) } },
+    });
+    tally.retired = count;
+  }
+}
+
 async function main(): Promise<void> {
   const problems = validate();
   if (problems.length > 0) {
@@ -188,6 +251,7 @@ async function main(): Promise<void> {
     categoriesPresent: 0,
     componentsAdded: 0,
     componentsPresent: 0,
+    retired: 0,
     skipped: [],
   };
 
@@ -197,11 +261,22 @@ async function main(): Promise<void> {
     await seedCategory(category, present, tally);
   }
 
+  // After adding, so a failure partway through never deletes first.
+  await retireWithdrawn(
+    new Set(
+      CATALOGUE.flatMap((category) =>
+        category.components.map((component) => skuFor(category, component)),
+      ),
+    ),
+    tally,
+  );
+
   console.log(
     `Categories: ${tally.categoriesAdded} added, ${tally.categoriesPresent} already present.`,
   );
   console.log(
-    `Components: ${tally.componentsAdded} added, ${tally.componentsPresent} already present.`,
+    `Components: ${tally.componentsAdded} added, ${tally.componentsPresent} already present, ` +
+      `${tally.retired} retired.`,
   );
   for (const skip of tally.skipped) console.log(`  skipped: ${skip}`);
 }

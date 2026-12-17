@@ -16,15 +16,15 @@ import { toast } from "@/shared/ui/toast";
 /**
  * Putting a catalogue part into use.
  *
- * Every property of the part is chosen from a preset, never typed: the
- * catalogue already knows which values, packages and ratings exist, and a free
- * input is how one voltage rating becomes "50", "50V" and "50 V". Category,
- * name, value and package narrow each other down until exactly one part is
- * identified; its ratings then show read-only, because they are facts about
- * the part rather than decisions to make here.
+ * Every property is chosen from a preset, never typed: the catalogue already
+ * knows which values, packages and ratings exist, and a free input is how one
+ * voltage rating becomes "50", "50V" and "50 V".
  *
- * What IS typed is only what belongs to this site — where the part lives and
- * when to reorder it.
+ * The steps narrow each other down until exactly ONE part is left. Name, value
+ * and package are not enough on their own — a 10k 0603 exists at 1% and at 5%,
+ * and a 100uF radial at 16 V, 25 V and 50 V — so every field the category
+ * marks as SKU-discriminating gets a step of its own. Without them the picker
+ * would silently hand over whichever variant happened to come first.
  *
  * It UPDATES rather than creates. A catalogue part is already a row; "adding"
  * it means giving it a place on a shelf, which is one of the things that makes
@@ -45,6 +45,7 @@ export function AddFromCatalogueModal({
   const [name, setName] = useState("");
   const [value, setValue] = useState("");
   const [packageType, setPackageType] = useState("");
+  const [ratings, setRatings] = useState<Record<string, string>>({});
   const [placement, setPlacement] = useState<PlacementValues>({
     rack: "",
     location: "",
@@ -56,28 +57,26 @@ export function AddFromCatalogueModal({
 
   /**
    * One request per category rather than a call per dropdown. The largest
-   * category is 426 parts, inside the API's own page cap, so the whole branch
-   * of the catalogue arrives at once and the narrowing is local and instant.
+   * category is under the API's page cap, so the whole branch of the catalogue
+   * arrives at once and every narrowing below is local and instant.
    */
   const parts = componentHooks.useGetAll(
     categoryId
       ? { categoryId, isSystem: "true", isActive: "true", limit: 500, sort: "sku" }
       : { limit: 1, isSystem: "true" },
   );
-  // Memoised, or the `[]` branch is a new array every render and every
-  // narrowing below it recomputes for nothing.
   const inCategory = useMemo(
     () => (categoryId ? parts.items : []),
     [categoryId, parts.items],
   );
 
-  // Each step narrows what the next one may offer, so an impossible
-  // combination is never on screen to be picked.
-  const names = useMemo(() => distinct(inCategory.map((p) => p.name)), [inCategory]);
-  const byName = useMemo(
-    () => inCategory.filter((p) => p.name === name),
-    [inCategory, name],
+  const fields = useMemo<CategoryField[]>(
+    () => categories.items.find((c) => c.id === categoryId)?.fields ?? [],
+    [categories.items, categoryId],
   );
+
+  const names = useMemo(() => distinct(inCategory.map((p) => p.name)), [inCategory]);
+  const byName = useMemo(() => inCategory.filter((p) => p.name === name), [inCategory, name]);
   const values = useMemo(() => distinct(byName.map((p) => p.value ?? "")), [byName]);
   const byValue = useMemo(
     () => byName.filter((p) => (p.value ?? "") === value),
@@ -87,26 +86,46 @@ export function AddFromCatalogueModal({
     () => distinct(byValue.map((p) => p.packageType ?? "")),
     [byValue],
   );
+  // A single remaining choice is made for you rather than demanding a click
+  // on a dropdown with one entry.
+  const chosenPackage = packageType || (packages.length === 1 ? (packages[0] ?? "") : "");
+  const byPackage = useMemo(
+    () => byValue.filter((p) => (p.packageType ?? "") === chosenPackage),
+    [byValue, chosenPackage],
+  );
 
-  const picked: Component | undefined =
-    byValue.length === 1
-      ? byValue[0]
-      : byValue.find((p) => (p.packageType ?? "") === packageType);
+  /**
+   * One step per SKU-discriminating field, each narrowing what the next may
+   * offer — exactly the same cascade as above, driven by the category rather
+   * than hard-coded, so a category that gains a discriminator gains a step.
+   */
+  const { steps, remaining } = useMemo(() => {
+    let rows = byPackage;
+    const built: { field: CategoryField; options: string[]; chosen: string }[] = [];
 
-  const fields: CategoryField[] =
-    categories.items.find((c) => c.id === categoryId)?.fields ?? [];
+    for (const field of fields.filter((f) => f.inSku)) {
+      const options = distinct(rows.map((r) => r.attributes[field.key] ?? ""));
+      const chosen = ratings[field.key] ?? (options.length === 1 ? (options[0] ?? "") : "");
+      built.push({ field, options, chosen });
+      if (chosen) rows = rows.filter((r) => (r.attributes[field.key] ?? "") === chosen);
+    }
+    return { steps: built, remaining: rows };
+  }, [byPackage, fields, ratings]);
 
-  /** Reset everything downstream, or a stale pick survives into a new branch. */
+  const picked: Component | undefined = remaining.length === 1 ? remaining[0] : undefined;
+
+  /** Every reset clears what follows it, or a stale pick survives the change. */
   const pickCategory = (next: string) => {
     setCategoryId(next);
     setName("");
     setValue("");
     setPackageType("");
+    setRatings({});
   };
 
   const save = async () => {
     if (!picked) {
-      setError("Choose a part first.");
+      setError("Keep narrowing until one part is left.");
       return;
     }
     if (!placement.bin) {
@@ -171,6 +190,7 @@ export function AddFromCatalogueModal({
               setName(next);
               setValue("");
               setPackageType("");
+              setRatings({});
             }}
           />
           <InputGroup
@@ -184,6 +204,7 @@ export function AddFromCatalogueModal({
             onValueChange={(next) => {
               setValue(next);
               setPackageType("");
+              setRatings({});
             }}
           />
           <InputGroup
@@ -193,13 +214,32 @@ export function AddFromCatalogueModal({
             disabled={!value}
             placeholder={value ? "Pick a package" : "Pick a value first"}
             options={packages.map((p) => ({ value: p, label: p || "No package" }))}
-            value={packageType || (packages.length === 1 ? (packages[0] ?? "") : "")}
-            onValueChange={setPackageType}
+            value={chosenPackage}
+            onValueChange={(next) => {
+              setPackageType(next);
+              setRatings({});
+            }}
           />
+
+          {steps.map(({ field, options, chosen }) => (
+            <InputGroup
+              key={field.key}
+              label={field.unit ? `${field.label} (${field.unit})` : field.label}
+              type="select"
+              required
+              disabled={!chosenPackage || options.length === 0}
+              placeholder={chosenPackage ? `Pick a ${field.label.toLowerCase()}` : "Pick a package first"}
+              options={options.map((o) => ({ value: o, label: o || "Not specified" }))}
+              value={chosen}
+              onValueChange={(next) =>
+                setRatings((current) => ({ ...current, [field.key]: next }))
+              }
+            />
+          ))}
         </div>
 
-        {/* The part's own ratings. Read-only on purpose: they describe what the
-            part IS, and the API refuses to change them on a system row. */}
+        {/* The part's remaining ratings, read-only: they describe what the part
+            IS, and the API refuses to change them on a system row. */}
         {picked ? (
           <section className="flex flex-col gap-2 rounded-md border border-card-line bg-card-fill p-4">
             <div className="flex flex-wrap items-center gap-2">
@@ -210,6 +250,10 @@ export function AddFromCatalogueModal({
               {describe(picked, fields) || "This part has no extra ratings recorded."}
             </Muted>
           </section>
+        ) : chosenPackage && remaining.length > 1 ? (
+          <Muted>
+            {remaining.length} parts still match — choose a rating above to settle it.
+          </Muted>
         ) : null}
 
         <section className="flex flex-col gap-3">
@@ -250,7 +294,7 @@ export function AddFromCatalogueModal({
   );
 }
 
-/** Sorted, blanks kept once so "no package" stays pickable. */
+/** Sorted, numerically where the values are numbers. */
 function distinct(values: string[]): string[] {
   return [...new Set(values)].sort((a, b) => {
     const x = Number(a);

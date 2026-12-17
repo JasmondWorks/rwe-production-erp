@@ -38,22 +38,26 @@ export interface CatalogueCategory {
 // Repeated verbatim across categories otherwise, and a typo'd key is invisible
 // until a component's attributes silently fail to match it.
 
-const num = (key: string, label: string, unit: string, required = false): CategoryField => ({
-  key,
-  label,
-  type: 'number',
-  unit,
-  required,
-});
+const num = (
+  key: string,
+  label: string,
+  unit: string,
+  required = false,
+  inSku = false,
+): CategoryField => ({ key, label, type: 'number', unit, required, inSku });
 
 const pick = (
   key: string,
   label: string,
   options: string[],
   required = false,
-): CategoryField => ({ key, label, type: 'select', options, required });
+  inSku = false,
+): CategoryField => ({ key, label, type: 'select', options, required, inSku });
 
-const TOLERANCE = pick('tolerance', 'Tolerance', ['0.1%', '0.5%', '1%', '2%', '5%', '10%', '20%']);
+const TOLERANCE_VALUES = ['0.1%', '0.5%', '1%', '2%', '5%', '10%', '20%'];
+const TOLERANCE = pick('tolerance', 'Tolerance', TOLERANCE_VALUES);
+/** On a resistor the tolerance is what you order by, so it is part of the SKU. */
+const TOLERANCE_IN_SKU = pick('tolerance', 'Tolerance', TOLERANCE_VALUES, false, true);
 
 // ---- standard value series ----------------------------------------------
 // Passives are not stocked at arbitrary values: they come in the IEC 60063
@@ -121,6 +125,23 @@ const inPackage = (
   mountingType: Mounting,
   overrides: Partial<CatalogueComponent> = {},
 ): CatalogueComponent => ({ ...base, packageType, mountingType, ...overrides });
+
+/**
+ * The same run again at each of several ratings — a 10k 0603 exists at 1% and
+ * at 5%, bought separately and stocked separately. The field crossed here must
+ * be marked `inSku`, or every variant collapses onto one SKU.
+ */
+const acrossVariants = (
+  components: CatalogueComponent[],
+  key: string,
+  values: string[],
+): CatalogueComponent[] =>
+  values.flatMap((value) =>
+    components.map((component) => ({
+      ...component,
+      attributes: { ...component.attributes, [key]: value },
+    })),
+  );
 
 /** Every member of a run, re-packaged. */
 const repackage = (
@@ -197,7 +218,7 @@ const CATEGORIES: CatalogueCategory[] = [
     name: 'Resistors',
     description: 'Fixed resistors — thick film chip and through-hole carbon/metal film',
     fields: [
-      TOLERANCE,
+      TOLERANCE_IN_SKU,
       pick('power', 'Power rating', ['1/16W', '1/10W', '1/8W', '1/4W', '1/2W', '1W', '2W']),
       num('temp_coeff', 'Temperature coefficient', 'ppm/°C'),
     ],
@@ -211,7 +232,8 @@ const CATEGORIES: CatalogueCategory[] = [
         description: 'Link across a cut track or a configuration strap.',
         reorderLevel: 500,
       },
-      ...CHIP_RESISTORS_0603,
+      // 1% and 5% in every chip package: two real parts, two SKUs.
+      ...acrossVariants(CHIP_RESISTORS_0603, 'tolerance', ['1%', '5%']),
       // The same span as 0805 chips — easier to hand-solder, 1/8 W. E12
       // rather than E24: nobody stocks 24 steps per decade in a second package.
       ...family(
@@ -223,6 +245,11 @@ const CATEGORIES: CatalogueCategory[] = [
           reorderLevel: 500,
         },
         RESISTORS_E12,
+      ).flatMap((part) =>
+        ['1%', '5%'].map((tolerance) => ({
+          ...part,
+          attributes: { ...part.attributes, tolerance },
+        })),
       ),
       // ...and as axial carbon film, for through-hole boards. Looser and
       // cheaper, which is why it is 5% rather than 1%.
@@ -235,6 +262,17 @@ const CATEGORIES: CatalogueCategory[] = [
           reorderLevel: 100,
         },
         RESISTORS_E12,
+      ).flatMap((part) =>
+        // The 1% axial is a metal film part, not carbon — different name,
+        // same body size.
+        [
+          part,
+          {
+            ...part,
+            name: 'Metal film resistor',
+            attributes: { ...part.attributes, tolerance: '1%' },
+          },
+        ],
       ),
       // 1206 only where the extra 1/4 W is the reason to choose it — current
       // sense, bleeders, LED series resistors on a higher rail.
@@ -247,6 +285,11 @@ const CATEGORIES: CatalogueCategory[] = [
           reorderLevel: 200,
         },
         RESISTORS_E6,
+      ).flatMap((part) =>
+        ['1%', '5%'].map((tolerance) => ({
+          ...part,
+          attributes: { ...part.attributes, tolerance },
+        })),
       ),
       // 1 W and 2 W axials, for the cases a chip resistor cannot carry.
       ...family(
@@ -266,7 +309,9 @@ const CATEGORIES: CatalogueCategory[] = [
     name: 'Ceramic Capacitors',
     description: 'MLCC chip and through-hole ceramic capacitors',
     fields: [
-      num('voltage', 'Voltage rating', 'V', true),
+      // A 100nF 0603 at 16 V and at 50 V are different parts at different
+      // prices, so the rating is part of the SKU.
+      num('voltage', 'Voltage rating', 'V', true, true),
       pick('dielectric', 'Dielectric', ['C0G/NP0', 'X5R', 'X7R', 'X7S', 'Y5V']),
       TOLERANCE,
     ],
@@ -293,6 +338,11 @@ const CATEGORIES: CatalogueCategory[] = [
           reorderLevel: 1000,
         },
         series(E6, [1e3, 1e4, 1e5], farads, 1e6),
+      ).flatMap((part) =>
+        ['16', '25', '50'].map((voltage) => ({
+          ...part,
+          attributes: { ...part.attributes, voltage },
+        })),
       ),
       // The same X7R span as 0805, for hand assembly and higher voltage.
       ...family(
@@ -304,6 +354,11 @@ const CATEGORIES: CatalogueCategory[] = [
           reorderLevel: 500,
         },
         series(E6, [1e3, 1e4, 1e5], farads, 1e6),
+      ).flatMap((part) =>
+        ['25', '50', '100'].map((voltage) => ({
+          ...part,
+          attributes: { ...part.attributes, voltage },
+        })),
       ),
       // X5R above 1uF, where the value trades against size and bias.
       ...family(
@@ -315,6 +370,13 @@ const CATEGORIES: CatalogueCategory[] = [
           reorderLevel: 500,
         },
         ['2.2uF', '4.7uF', '10uF', '22uF'],
+      ).flatMap((part) =>
+        // Above a microfarad the rating trades hard against size, so the low
+        // voltages are the ones actually stocked.
+        ['6.3', '10', '16', '25'].map((voltage) => ({
+          ...part,
+          attributes: { ...part.attributes, voltage },
+        })),
       ),
       ...family(
         {
@@ -325,6 +387,11 @@ const CATEGORIES: CatalogueCategory[] = [
           reorderLevel: 200,
         },
         ['4.7uF', '10uF', '22uF', '47uF', '100uF'],
+      ).flatMap((part) =>
+        ['10', '16', '25'].map((voltage) => ({
+          ...part,
+          attributes: { ...part.attributes, voltage },
+        })),
       ),
       // The through-hole half: disc ceramics, 10pF to 100nF, E6.
       ...family(
@@ -356,7 +423,9 @@ const CATEGORIES: CatalogueCategory[] = [
     name: 'Electrolytic Capacitors',
     description: 'Aluminium electrolytic and tantalum capacitors — polarised',
     fields: [
-      num('voltage', 'Voltage rating', 'V', true),
+      // For an electrolytic the rating IS the part: a 100uF 16V and a 100uF
+      // 50V differ in size, price and lifetime.
+      num('voltage', 'Voltage rating', 'V', true, true),
       TOLERANCE,
       num('esr', 'ESR', 'mΩ'),
       num('life_hours', 'Rated life at 105 °C', 'h'),
@@ -373,6 +442,11 @@ const CATEGORIES: CatalogueCategory[] = [
           reorderLevel: 100,
         },
         series(E6, [1, 10, 100], (v) => `${trim(v)}uF`, 1000),
+      ).flatMap((part) =>
+        ['16', '25', '50'].map((voltage) => ({
+          ...part,
+          attributes: { ...part.attributes, voltage },
+        })),
       ),
       ...family(
         {
@@ -383,6 +457,11 @@ const CATEGORIES: CatalogueCategory[] = [
           reorderLevel: 50,
         },
         ['100uF', '220uF', '470uF', '1000uF', '2200uF', '4700uF'],
+      ).flatMap((part) =>
+        ['25', '50', '63'].map((voltage) => ({
+          ...part,
+          attributes: { ...part.attributes, voltage },
+        })),
       ),
       // The surface-mount half: V-chip aluminium.
       ...family(
@@ -394,6 +473,11 @@ const CATEGORIES: CatalogueCategory[] = [
           reorderLevel: 100,
         },
         ['1uF', '4.7uF', '10uF', '22uF', '47uF', '100uF', '220uF', '470uF'],
+      ).flatMap((part) =>
+        ['16', '25', '35'].map((voltage) => ({
+          ...part,
+          attributes: { ...part.attributes, voltage },
+        })),
       ),
       // Tantalum, where ESR and height matter more than cost.
       ...family(
@@ -405,6 +489,11 @@ const CATEGORIES: CatalogueCategory[] = [
           reorderLevel: 100,
         },
         ['1uF', '2.2uF', '4.7uF', '10uF', '22uF'],
+      ).flatMap((part) =>
+        ['10', '16', '25'].map((voltage) => ({
+          ...part,
+          attributes: { ...part.attributes, voltage },
+        })),
       ),
       // Polymer, for the low-ESR positions on a switching rail.
       ...family(
@@ -416,6 +505,11 @@ const CATEGORIES: CatalogueCategory[] = [
           reorderLevel: 50,
         },
         ['47uF', '100uF', '220uF', '330uF'],
+      ).flatMap((part) =>
+        ['16', '25'].map((voltage) => ({
+          ...part,
+          attributes: { ...part.attributes, voltage },
+        })),
       ),
     ],
   },

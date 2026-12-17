@@ -8,7 +8,7 @@ import { storageService } from '../storage/storage.service.js';
 
 import { checkAttributes } from './attributes.js';
 import { componentsRepository, type ComponentRow } from './components.repository.js';
-import { buildSku, firstFreeSku } from './sku.js';
+import { buildSku, firstFreeSku, skuVariant } from './sku.js';
 import type {
   ComponentResponse,
   CreateComponentBody,
@@ -150,6 +150,7 @@ export const componentsService = {
           name: input.name,
           value: input.value,
           packageType: input.packageType,
+          variant: skuVariant(category.fields, attributes),
         }),
         isTaken,
       ));
