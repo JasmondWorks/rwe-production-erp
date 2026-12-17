@@ -17,7 +17,7 @@ import {
   type MountingType,
 } from "@/entities/component";
 import { PlacementFields } from "@/entities/storage";
-import { AddFromCatalogueModal } from "@/features/inventory/add-from-catalogue";
+import { AddComponentModal } from "@/features/inventory/add-component";
 import { useAuth } from "@/shared/auth/AuthProvider";
 import { formatPlacement } from "@/shared/lib/placement";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
@@ -69,9 +69,6 @@ const dash = <span className="text-text-3">—</span>;
 /** The "no category picked" tab. Not a category id, so it cannot collide. */
 const ALL = "all";
 
-/** Which of the two component screens this panel is rendering. */
-export type ComponentScope = "in-use" | "catalogue";
-
 /**
  * What a system component IS is read-only — the API refuses these fields on a
  * seeded row (SYSTEM_RECORD), so the form must not offer them. Everything else
@@ -98,10 +95,9 @@ const LOCKED_ON_SYSTEM = "Part of the seeded catalogue — this cannot be change
  * hundreds of parts nobody has ever handled, and made every catalogue entry
  * look like understocked inventory.
  */
-export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }) {
+export function ComponentsPanel() {
   const { role } = useAuth();
   const canManage = role === "ADMIN" || role === "STORE";
-  const isCatalogue = scope === "catalogue";
 
   const listQuery = useMasterDataQuery();
   const [lowOnly, setLowOnly] = useState(false);
@@ -128,13 +124,6 @@ export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }
   const list = componentHooks.useGetAll({
     ...listQuery.query,
     lowStock: lowOnly ? "true" : undefined,
-    /**
-     * The two scopes are disjoint by construction. Catalogue asked for NO
-     * filter at first, which meant it also listed everything the working view
-     * showed — so with nothing seeded yet the two tabs were identical, and the
-     * split looked broken when it was only redundant.
-     */
-    ...(isCatalogue ? { isSystem: "true" as const } : { inUse: "true" as const }),
     categoryId: activeCategory?.id,
     sort: "sku",
   });
@@ -144,11 +133,10 @@ export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }
   const [editing, setEditing] = useState<Component | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   /**
-   * Adding goes through the catalogue by default, so every property is picked
-   * from a preset. The free-text form below is still reachable, but only via
-   * "Part not in the catalogue?" — it is the exception, not the way in.
+   * Adding composes a component from its category's axes — every property a
+   * preset, no free text. The form below is now only ever used for EDITING.
    */
-  const [isPickingFromCatalogue, setIsPickingFromCatalogue] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
 
   /**
    * The schema's INPUT type: `unit` and `reorderLevel` carry .default(), so
@@ -192,6 +180,14 @@ export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }
     name: ["rack", "location", "bin"],
   });
   const categoryFields = fieldsOf(formCategoryId);
+  /**
+   * The axes of the picked category. Name, value and package are selects here
+   * for the same reason they are on the add form — and now also because the
+   * API rejects anything outside them, so a free input would simply 400.
+   */
+  const formCategory = categories.items.find((category) => category.id === formCategoryId);
+  const axisOptions = (values: string[] | undefined) =>
+    (values ?? []).map((v) => ({ value: v, label: v }));
   const formCategoryName = categories.items.find(
     (category) => category.id === formCategoryId,
   )?.name;
@@ -417,28 +413,17 @@ export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <Muted className="max-w-prose">
-          {isCatalogue ? (
-            <>
-              Every standard part the system knows about, so a BOM can name one
-              without typing it first. Give a part a place in the assembly hall,
-              or receive a batch of it, and it moves to{" "}
-              <strong>Components</strong>.
-            </>
-          ) : (
-            <>
-              The parts this site actually handles — anything with stock, a
-              place on a shelf, or a product that needs it. On-hand is the sum
-              of every batch. Looking for something not here? It is in the{" "}
-              <strong>Catalogue</strong>.
-            </>
-          )}
+          The parts this site handles. Each is composed from its category&apos;s
+          own options — value, package and ratings — so any real combination can
+          be added without anyone typing a value by hand. On-hand is the sum of
+          every batch.
         </Muted>
-        {canManage && !isCatalogue ? (
+        {canManage ? (
           <Button
             size="sm"
             onClick={() => {
               setEditing(null);
-              setIsPickingFromCatalogue(true);
+              setIsAdding(true);
             }}
           >
             <Plus />
@@ -456,14 +441,12 @@ export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }
           onValueChange={listQuery.setSearch}
           className="max-w-xs"
         />
-        {isCatalogue ? null : (
-          <InputGroup
-            label="Only low stock"
-            type="checkbox"
-            value={lowOnly}
-            onCheckedChange={(next) => setLowOnly(next === true)}
-          />
-        )}
+        <InputGroup
+          label="Only low stock"
+          type="checkbox"
+          value={lowOnly}
+          onCheckedChange={(next) => setLowOnly(next === true)}
+        />
       </div>
 
       {/* One tab per category, each switching the table's columns. A new
@@ -486,7 +469,7 @@ export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }
       </Tabs>
 
       <Table
-        caption={isCatalogue ? "Component catalogue" : "Components in use"}
+        caption="Components"
         columns={columns}
         rows={list.items}
         rowKey={(row) => row.id}
@@ -494,13 +477,11 @@ export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }
         isError={list.isError}
         errorMessage={list.error ?? undefined}
         onRetry={() => void list.refetch()}
-        emptyTitle={isCatalogue ? "Nothing in the catalogue matches" : "No components in use yet"}
+        emptyTitle="No components yet"
         emptyDescription={
-          isCatalogue
-            ? "Try a different category, or search by SKU, value or part number."
-            : canManage
-              ? "Receive a shipment, give a catalogue part a place on a shelf, or add a component of your own."
-              : undefined
+          canManage
+            ? "Add one — pick its category, then compose it from that category's own options."
+            : undefined
         }
         footer={
           list.meta ? (
@@ -513,16 +494,7 @@ export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }
         }
       />
 
-      {isPickingFromCatalogue ? (
-        <AddFromCatalogueModal
-          onClose={() => setIsPickingFromCatalogue(false)}
-          onUseCustom={() => {
-            setIsPickingFromCatalogue(false);
-            setEditing(null);
-            setIsOpen(true);
-          }}
-        />
-      ) : null}
+      {isAdding ? <AddComponentModal onClose={() => setIsAdding(false)} /> : null}
 
       <Modal
         isOpen={isOpen}
@@ -530,12 +502,7 @@ export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }
           setIsOpen(false);
           setEditing(null);
         }}
-        title={editing ? `Edit ${editing.sku}` : "Add a part not in the catalogue"}
-        subtitle={
-          editing
-            ? undefined
-            : "Type it only if the catalogue genuinely lacks it — a value typed by hand is one the next person will not find."
-        }
+        title={editing ? `Edit ${editing.sku}` : "Edit component"}
         className="sm:max-w-[640px]"
         cancelText="Cancel"
         confirmText={isCreating || isUpdating ? "Saving…" : "Save"}
@@ -595,30 +562,58 @@ export function ComponentsPanel({ scope = "in-use" }: { scope?: ComponentScope }
             )}
           />
 
-          <InputGroup
-            label="Name"
-            required
-            disabled={isLocked}
-            placeholder="Ceramic capacitor"
-            error={form.formState.errors.name?.message}
-            {...form.register("name")}
+          <Controller
+            control={form.control}
+            name="name"
+            render={({ field, fieldState }) => (
+              <InputGroup
+                label="Name"
+                type="select"
+                required
+                disabled={isLocked || !formCategory}
+                placeholder="Pick a part"
+                options={axisOptions(formCategory?.nameOptions)}
+                value={field.value ?? ""}
+                onValueChange={field.onChange}
+                name={field.name}
+                error={fieldState.error?.message}
+              />
+            )}
           />
-          <InputGroup
-            label="Value"
-            disabled={isLocked}
-            placeholder="100nF"
-            helpText={
-              isLocked ? LOCKED_ON_SYSTEM : "The rating that distinguishes it within its category."
-            }
-            error={form.formState.errors.value?.message}
-            {...form.register("value")}
+          <Controller
+            control={form.control}
+            name="value"
+            render={({ field, fieldState }) => (
+              <InputGroup
+                label="Value"
+                type="select"
+                disabled={isLocked || !formCategory}
+                placeholder="Pick a value"
+                options={axisOptions(formCategory?.valueOptions)}
+                value={field.value ?? ""}
+                onValueChange={field.onChange}
+                name={field.name}
+                helpText={isLocked ? LOCKED_ON_SYSTEM : undefined}
+                error={fieldState.error?.message}
+              />
+            )}
           />
-          <InputGroup
-            label="Package"
-            disabled={isLocked}
-            placeholder="0402"
-            error={form.formState.errors.packageType?.message}
-            {...form.register("packageType")}
+          <Controller
+            control={form.control}
+            name="packageType"
+            render={({ field, fieldState }) => (
+              <InputGroup
+                label="Package"
+                type="select"
+                disabled={isLocked || !formCategory}
+                placeholder="Pick a package"
+                options={axisOptions(formCategory?.packageOptions)}
+                value={field.value ?? ""}
+                onValueChange={field.onChange}
+                name={field.name}
+                error={fieldState.error?.message}
+              />
+            )}
           />
           <Controller
             control={form.control}

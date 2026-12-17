@@ -59,11 +59,26 @@ const categoryFields = z
   .refine(uniqueBy((f: CategoryField) => f.key), 'Field keys must be unique')
   .refine(uniqueBy((f: CategoryField) => f.label.toLowerCase()), 'Two fields share a name');
 
+/**
+ * The values and packages a component in this category may take.
+ *
+ * Components are COMPOSED from these rather than chosen from a pre-built
+ * catalogue: the cross-product of value, package and every rating runs to
+ * millions of combinations, so a catalogue of finished rows is incomplete by
+ * construction — there is always one more variant nobody enumerated.
+ *
+ * Empty means unconstrained, which is where a user-made category starts.
+ */
+const optionList = z.array(text(60)).max(400);
+
 export const createCategoryBody = z
   .object({
     name: text(120),
     description: optionalText(500),
     fields: categoryFields.optional(),
+    nameOptions: optionList.optional(),
+    valueOptions: optionList.optional(),
+    packageOptions: optionList.optional(),
   })
   .strict();
 
@@ -72,6 +87,9 @@ export const updateCategoryBody = z
     name: text(120).optional(),
     description: optionalText(500),
     fields: categoryFields.optional(),
+    nameOptions: optionList.optional(),
+    valueOptions: optionList.optional(),
+    packageOptions: optionList.optional(),
     isActive: z.boolean().optional(),
   })
   .strict()
@@ -90,6 +108,12 @@ export const categoryResponse = z.object({
   description: z.string().nullable(),
   /** Extra inputs the add-component form shows for this category. */
   fields: z.array(categoryField),
+  /** What a component here is called. Empty means unconstrained. */
+  nameOptions: z.array(z.string()),
+  /** The values a component here may take. Empty means unconstrained. */
+  valueOptions: z.array(z.string()),
+  /** The packages a component here may take. Empty means unconstrained. */
+  packageOptions: z.array(z.string()),
   /**
    * Seeded, not user-created. Its name and fields are read-only and it cannot
    * be deactivated — the catalogue under it is keyed on those field keys.

@@ -93,6 +93,39 @@ function assertSystemEditable(
   }
 }
 
+/**
+ * Value and package must come from the category's own option sets.
+ *
+ * This is the reason the sets live in the database rather than the frontend:
+ * a dropdown stops someone typing "50 V" in the UI, but nothing stops a
+ * request doing it directly, and one free-text value is all it takes for the
+ * same rating to exist three ways. An empty set means the category is
+ * unconstrained, which is where a user-made one starts.
+ */
+function assertComposable(
+  category: { valueOptions: string[]; packageOptions: string[] },
+  input: { value?: string | null; packageType?: string | null },
+): void {
+  const problems: { in: string; path: string; message: string }[] = [];
+
+  if (
+    category.valueOptions.length > 0 &&
+    input.value != null &&
+    !category.valueOptions.includes(input.value)
+  ) {
+    problems.push({ in: 'body', path: 'value', message: 'Not a value this category offers' });
+  }
+  if (
+    category.packageOptions.length > 0 &&
+    input.packageType != null &&
+    !category.packageOptions.includes(input.packageType)
+  ) {
+    problems.push({ in: 'body', path: 'packageType', message: 'Not a package this category offers' });
+  }
+
+  if (problems[0]) throw new ValidationError(problems, problems[0].message);
+}
+
 /** A bin identifies one component, so a second one cannot be put in it. */
 async function assertBinFree(binId: string | null, exceptId?: string): Promise<void> {
   if (binId === null) return;
@@ -138,6 +171,7 @@ export const componentsService = {
     // Cross-module reads go service to service, never into another module's
     // repository.
     const category = await categoriesService.assertUsable(input.categoryId);
+    assertComposable(category, input);
     const attributes = validAttributes(category.fields, input.attributes ?? {});
 
     const isTaken = async (sku: string) =>
@@ -196,6 +230,15 @@ export const componentsService = {
         ? await categoriesService.assertUsable(categoryId)
         : await categoriesService.getFields(categoryId);
       attributes = validAttributes(fields, patch.attributes ?? {});
+    }
+
+    // A changed value or package has to stay inside the category's axes too.
+    if (patch.value !== undefined || patch.packageType !== undefined || isMoving) {
+      const category = await categoriesService.assertUsable(patch.categoryId ?? existing.categoryId);
+      assertComposable(category, {
+        value: patch.value ?? existing.value,
+        packageType: patch.packageType ?? existing.packageType,
+      });
     }
 
     const placement = mentionsPlacement(patch)

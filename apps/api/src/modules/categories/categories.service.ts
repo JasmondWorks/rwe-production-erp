@@ -14,6 +14,7 @@ import type {
 
 /** Written only through the validated DTO, so the stored shape is known. */
 const toFields = (json: Prisma.JsonValue) => json as unknown as CategoryField[];
+const toOptions = (json: Prisma.JsonValue) => (json ?? []) as unknown as string[];
 
 type CategoryWithCount = Category & { _count: { components: number } };
 
@@ -23,6 +24,9 @@ function toCategoryResponse(category: CategoryWithCount): CategoryResponse {
     name: category.name,
     description: category.description,
     fields: toFields(category.fields),
+    nameOptions: toOptions(category.nameOptions),
+    valueOptions: toOptions(category.valueOptions),
+    packageOptions: toOptions(category.packageOptions),
     isSystem: category.isSystem,
     isActive: category.isActive,
     componentCount: category._count.components,
@@ -43,7 +47,9 @@ function assertSystemEditable(
 ): void {
   if (!existing.isSystem) return;
 
-  const locked = (['name', 'fields'] as const).filter((field) => patch[field] !== undefined);
+  const locked = (['name', 'fields', 'nameOptions', 'valueOptions', 'packageOptions'] as const).filter(
+    (field) => patch[field] !== undefined,
+  );
   if (locked.length > 0) {
     throw new ConflictError(
       'SYSTEM_RECORD',
@@ -94,6 +100,9 @@ export const categoriesService = {
         name: input.name,
         description: input.description ?? null,
         fields: (input.fields ?? []) as Prisma.InputJsonValue,
+        nameOptions: (input.nameOptions ?? []) as Prisma.InputJsonValue,
+        valueOptions: (input.valueOptions ?? []) as Prisma.InputJsonValue,
+        packageOptions: (input.packageOptions ?? []) as Prisma.InputJsonValue,
       }),
     );
   },
@@ -129,6 +138,15 @@ export const categoriesService = {
         ...(patch.fields === undefined
           ? {}
           : { fields: patch.fields as Prisma.InputJsonValue }),
+        ...(patch.nameOptions === undefined
+          ? {}
+          : { nameOptions: patch.nameOptions as Prisma.InputJsonValue }),
+        ...(patch.valueOptions === undefined
+          ? {}
+          : { valueOptions: patch.valueOptions as Prisma.InputJsonValue }),
+        ...(patch.packageOptions === undefined
+          ? {}
+          : { packageOptions: patch.packageOptions as Prisma.InputJsonValue }),
         ...(patch.isActive === undefined ? {} : { isActive: patch.isActive }),
       }),
     );
@@ -142,12 +160,24 @@ export const categoriesService = {
   },
 
   /** Returns the category's name and fields, which new components need. */
-  async assertUsable(id: string): Promise<{ name: string; fields: CategoryField[] }> {
+  async assertUsable(id: string): Promise<{
+    name: string;
+    fields: CategoryField[];
+    nameOptions: string[];
+    valueOptions: string[];
+    packageOptions: string[];
+  }> {
     const category = await categoriesRepository.findById(id);
     if (!category) throw new NotFoundError('NOT_FOUND', 'No such category');
     if (!category.isActive) {
       throw new ConflictError('INACTIVE_REFERENCE', 'That category is deactivated');
     }
-    return { name: category.name, fields: toFields(category.fields) };
+    return {
+      name: category.name,
+      fields: toFields(category.fields),
+      nameOptions: toOptions(category.nameOptions),
+      valueOptions: toOptions(category.valueOptions),
+      packageOptions: toOptions(category.packageOptions),
+    };
   },
 };

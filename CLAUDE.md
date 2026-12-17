@@ -55,80 +55,56 @@ value and package (`components/sku.ts`) — note it keys on **value and package,
 not name**, so two parts differing only by name collide; `seed-components.ts`
 fails loudly on that rather than silently updating the first one.
 
-## The system catalogue
+## The system catalogue — axes, not parts
 
-`prisma/catalogue.ts` holds 12 categories and ~956 generic components — the
-parts any build draws on, so a fresh install is usable before anyone types a
-part number. `pnpm db:seed:components` writes them with `isSystem: true`.
-Users still add their own components exactly as before; they simply are not the
-only source any more.
+`prisma/catalogue.ts` holds 12 categories and the **axes a component is
+composed from**: names, values, packages and one closed list per rating.
+`pnpm db:seed:components` writes those 12 category rows and **no components at
+all**.
 
-**Passive values are generated, not listed.** Resistors, capacitors and
-inductors come in the IEC 60063 preferred series (`E6`/`E12`/`E24` in that
-file), each decade split into 6, 12 or 24 steps. Hand-listing them is how a
-catalogue ends up with gaps, so `series()` expands them and `ohms`, `farads`
-and `henries` format the result. Resistors are E24 from 1R to 10M in 0603, E12
-in 0805 and axial, E6 in the power packages.
+It used to enumerate ~1,500 finished parts. That can never be complete: across
+these categories the cross-product of value, package and every rating is about
+**20.8 million** combinations, so whichever variants are written down, the one
+somebody needs is the one missing — which is exactly how it failed, with one
+power rating per package and no way to ask for another. Storing the axes makes
+every valid combination reachable, and a `Component` row exists only once
+someone has composed one.
 
-**Every part exists in both mountings where that is a real thing.** A BOM line
-asks for "10k 1%" and the board decides whether that arrives as a chip or an
-axial resistor, so both are separate components: same value, different package,
-different SKU. For semiconductors a package change means a different part
-number (`1N4148`/`1N4148W`, `BC547`/`BC847`, `NE555P`/`NE555D`), so those are
-paired explicitly rather than generated.
+Two consequences worth knowing:
 
-**The same part exists at several ratings.** A 10k 0603 is sold at 1% and at
-5%; a 100µF radial at 16 V, 25 V and 50 V. Those are bought and stocked
-separately, so each is its own component. A `CategoryField` marked `inSku`
-says the field discriminates, and `skuVariant` feeds its value into
-`buildSku` — `RES-10K-0603-1PCT` beside `RES-10K-0603-5PCT`. Only three fields
-carry it: resistor tolerance, and the voltage rating on both capacitor
-categories. A SKU listing every rating is unreadable, and for semiconductors a
-rating change is already a different part number.
+- **There is no catalogue/in-use split any more.** Every component row is one
+  somebody chose, so the Catalogue tab, the `inUse` filter and the retirement
+  pass are gone. `COMPONENT_IN_USE` survives only because the dashboard still
+  guards against counting seeded rows left over from the old model.
+- **`Component.isSystem` is inert but must stay for now.** The seed's cleanup
+  finds the old rows with `where: { isSystem: true }`, so the column cannot be
+  dropped until that has run everywhere. Removing it is a follow-up.
 
-This is **not** a cartesian product. Every combination of value, package,
-tolerance, dielectric and voltage would be tens of thousands of rows, most of
-them parts that do not physically exist — there is no 1µF C0G 0603 50V. The
-ranges are the ones actually stocked.
+**Passive values are still generated, not listed.** Resistors, capacitors and
+inductors come in the IEC 60063 preferred series (`E6`/`E12`/`E24`), expanded
+by `series()` and formatted by `ohms`, `farads` and `henries`. Hand-listing
+decades is how gaps appear.
 
-One trap the generators walk into, caught by the seed's own duplicate check:
-overlapping series ends, where E12 running up to 1nF meets E6 starting at 1nF.
-Note too that `buildSku` still ignores **dielectric**, so an 0805 X7R 1µF and
-an 0805 X5R 1µF would collide; the ranges are arranged not to overlap rather
-than marking it `inSku`.
+**The axes are deliberately independent.** Nothing stops pairing an 0603 with a
+1 W rating, which no manufacturer makes. Encoding each maker's real
+combinations is the 20-million-row problem again, and an ERP records what was
+actually bought rather than policing what could exist.
 
-The seed **retires** what the catalogue no longer produces — otherwise editing
-`catalogue.ts` leaves the old row behind forever and `isSystem` blocks
-deactivating it. It deletes only rows nothing refers to: a component named by a
-batch, BOM, movement or production run is history and is kept, and so is one a
-user has placed in a bin. Anything kept is reported by SKU.
+**Option sets live in the database, not the frontend.** A dropdown stops
+someone typing "50 V" in the UI, but nothing stops a request doing it
+directly — `componentsService.assertComposable` rejects a value or package
+outside the category's own lists, and `checkAttributes` does the same for
+ratings. One free-text value is all it takes for the same rating to exist three
+ways. An empty option list means unconstrained, which is where a user-made
+category starts.
 
-At this size the seed batches: one chunked `findMany` for every SKU it is about
-to write, then one `createMany` per category. The per-component `findUnique` it
-replaced was ~950 sequential round trips to a pooled endpoint.
+A `CategoryField` marked `inSku` says the field distinguishes one part from
+another with the same value and package; `skuVariant` feeds it into `buildSku`,
+giving `RES-10K-0603-1PCT` beside `RES-10K-0603-5PCT`. `segment()` maps `%` to
+`PCT`, which it previously stripped as punctuation.
 
-It is **additive and idempotent**: unlike `seed-demo.ts` it truncates nothing
-and touches no shipment, batch or production row. It also never **adopts** a row
-it did not create — a category or SKU that already exists without `isSystem`
-belongs to a user, and re-flagging it would change what batches and BOM lines
-already point at. Those are reported and skipped.
-
-`isSystem` makes a row's **identity** read-only, enforced in the service layer
-and surfaced as 409 `SYSTEM_RECORD`:
-
-| Locked | Open |
-|---|---|
-| category, name, value, package, mounting, attributes, unit; deactivation | placement, MPN, description, reorder level |
-
-The split is "what the part IS" versus "what this site does with it". A category
-is stricter still: its `fields` are locked, because every component under it
-stores attributes keyed by those keys.
-
-Before writing, the seed runs every component's attributes through
-`checkAttributes` against its own category's fields. It bypasses
-`componentsService` — the only other writer that can set `isSystem` — so that
-check is all that stands between a typo in `catalogue.ts` and a component whose
-attributes the edit form cannot render.
+`isSystem` on a CATEGORY still means its name, fields and option sets are
+read-only, enforced in the service layer as 409 `SYSTEM_RECORD`.
 
 ## Layout
 

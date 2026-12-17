@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryState } from "nuqs";
-import { Boxes, FolderTree, Library, PackageSearch } from "lucide-react";
+import { Boxes, FolderTree, PackageSearch } from "lucide-react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { PageHeader } from "@/shared/ui/page-header";
@@ -11,7 +11,7 @@ import {
   ComponentsPanel,
 } from "@/widgets/inventory";
 
-const TABS = ["batches", "components", "catalogue", "categories"] as const;
+const TABS = ["batches", "components", "categories"] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -21,12 +21,9 @@ type Tab = (typeof TABS)[number];
  * production will select and a recall will trace. "Components" is what this
  * site actually handles.
  *
- * "Catalogue" is a SEPARATE tab rather than a filter on Components, because the
- * two answer different questions. Components answers "what do we have and what
- * is running out", over the tens of parts in play. Catalogue answers "what can
- * a BOM ask for", over ~950 standard parts with no stock by definition. Shown
- * together, the working list opened on hundreds of parts nobody had touched and
- * every catalogue entry read as understocked inventory.
+ * There is no Catalogue tab. Components are composed from their category's
+ * axes rather than picked from a list of pre-made parts, so every row here is
+ * one somebody chose — there is no second population to separate it from.
  *
  * The active tab lives in the URL so a link restores it and Back works
  * (jasmond-state: page, filters and tabs belong to the URL).
@@ -55,10 +52,6 @@ export default function Inventory() {
             <Boxes className="size-4" aria-hidden />
             Components
           </TabsTrigger>
-          <TabsTrigger value="catalogue">
-            <Library className="size-4" aria-hidden />
-            Catalogue
-          </TabsTrigger>
           <TabsTrigger value="categories">
             <FolderTree className="size-4" aria-hidden />
             Categories
@@ -71,10 +64,7 @@ export default function Inventory() {
           {active === "batches" ? <BatchesPanel /> : null}
         </TabsContent>
         <TabsContent value="components">
-          {active === "components" ? <ComponentsPanel scope="in-use" /> : null}
-        </TabsContent>
-        <TabsContent value="catalogue">
-          {active === "catalogue" ? <ComponentsPanel scope="catalogue" /> : null}
+          {active === "components" ? <ComponentsPanel /> : null}
         </TabsContent>
         <TabsContent value="categories">
           {active === "categories" ? <CategoriesPanel /> : null}

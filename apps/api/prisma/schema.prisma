@@ -122,6 +122,18 @@ model Category {
   /// CategoryField[] (see @erp/contracts): the extra inputs the add-component
   /// form shows for this category.
   fields      Json     @default("[]")
+  /// string[]: what a component here is called — "Chip resistor", "Timer
+  /// NE555". A third axis, not derivable: a resistor's identity is its value
+  /// while an IC's is its part number.
+  nameOptions Json     @default("[]")
+  /// string[]: the electrical values a component here may take — "10k",
+  /// "100nF". Components are COMPOSED from these rather than enumerated: the
+  /// cross-product of value, package and every rating runs to millions, so a
+  /// catalogue of finished rows can never be complete. Empty means
+  /// unconstrained, which is what a user-made category starts as.
+  valueOptions Json    @default("[]")
+  /// string[]: the packages — "0603", "Axial 0.25W".
+  packageOptions Json  @default("[]")
   /// Seeded by `pnpm db:seed:components`. Its name and fields are read-only and
   /// it cannot be deactivated, so the catalogue under it keeps its meaning.
   isSystem    Boolean  @default(false)
