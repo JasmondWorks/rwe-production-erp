@@ -287,7 +287,8 @@ The exposed action surface is therefore exactly two modules:
 way — check with:
 
 ```bash
-grep -rl 'use server' entities features shared app | xargs -I{} sh -c 'head -1 {} | grep -q "use server" && echo {}'
+grep -rl 'use server' entities features shared app |
+  xargs -I{} sh -c 'head -1 {} | grep -q "^\"use server\"" && echo {}'
 ```
 
 `apiClient` also validates `endpoint` against `/^\/[A-Za-z0-9/_-]*$/` and
@@ -371,6 +372,31 @@ one, confirm its utility appears here rather than assuming.
 filesystem the specifier `@/shared/ui/Modal` is ambiguous with
 `@/shared/ui/modal` and TypeScript resolves it to `modal.tsx`. Import
 `@/shared/ui/Modal/Modals/ConfirmationModal` directly.
+
+## Part lookup — optional, and never load-bearing
+
+`MOUSER_API_KEY` switches on `/api/v1/parts/search`, which looks a part up by
+number and pre-fills the compose form. **It is optional on purpose.** Receiving
+a delivery cannot wait on a third party, so with no key the endpoint answers
+503 `LOOKUP_UNAVAILABLE`, the UI hides the field, and composing by hand works
+exactly as before. Every failure path — no key, timeout, 429, Mouser's habit of
+returning errors inside a 200 — lands on the same message: compose it by hand.
+
+The quota is **1,000 calls a day and 30 a minute for the whole site**, so this
+searches on submit, never as you type, and asks for ten results. It is gated on
+`MANAGE_COMPONENTS` rather than view: a lookup is a step in creating a
+component, and a read-only account should not be able to drain the budget.
+
+`mouser.mapping.ts` is a pure function with its own tests, because it is the
+part most likely to be wrong — Mouser's category names are prose and its
+attribute units vary by manufacturer. The original `\bled\b` rule matched
+nothing, since every Mouser category is plural ("Standard LEDs - SMD"), which
+is what the tests caught first.
+
+A suggestion is only ever pre-filled **if the category already offers that
+exact value**. Anything else is left blank for a person to choose: a value
+outside the option set cannot be selected, so filling it in would leave the
+form looking chosen and submitting empty.
 
 ## Shared contracts
 

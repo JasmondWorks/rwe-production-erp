@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
+import { AddComponentModal } from "@/features/inventory/add-component";
+
 import type { Component } from "@/entities/component";
 import { PlacementFields } from "@/entities/storage";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
@@ -42,6 +44,15 @@ export function ComponentBatchModal({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(initial);
+  /**
+   * Composing a part without leaving the shipment.
+   *
+   * This used to read "Add it on the Components tab first", which meant
+   * abandoning a half-logged delivery and starting over — the operations
+   * manager's actual objection. The compose form carries the distributor
+   * lookup too, so an unfamiliar part is a search rather than a retype.
+   */
+  const [isAddingComponent, setIsAddingComponent] = useState(false);
   const [bagsToAdd, setBagsToAdd] = useState("1");
   const [error, setError] = useState<string | null>(null);
 
@@ -93,7 +104,7 @@ export function ComponentBatchModal({
             value={draft.componentId}
             onValueChange={(componentId) => change({ componentId })}
             error={componentsError ?? undefined}
-            helpText="Not listed? Add it on the Components tab first."
+            helpText="Pick the part that arrived."
           />
 
           {/* What was actually picked, in words rather than as a code. The
@@ -123,6 +134,20 @@ export function ComponentBatchModal({
               </div>
             </dl>
           ) : null}
+          {/* Sits beside the picker, not behind a tab: the moment someone
+              discovers the part is missing is the moment they are holding it. */}
+          <div className="flex items-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsAddingComponent(true)}
+            >
+              <Plus />
+              Part not listed
+            </Button>
+          </div>
+
           <PartyField
             label="Manufacturer"
             placeholder="Who made it"
@@ -219,6 +244,14 @@ export function ComponentBatchModal({
           </Alert>
         ) : null}
       </div>
+
+      {isAddingComponent ? (
+        <AddComponentModal
+          onClose={() => setIsAddingComponent(false)}
+          // Select it immediately: it was composed to be received right now.
+          onCreated={(component) => change({ componentId: component.id })}
+        />
+      ) : null}
     </Modal>
   );
 }

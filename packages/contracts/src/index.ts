@@ -182,3 +182,10 @@ export {
 } from './shared/schemas.js';
 
 export { PERMISSIONS, type Permission } from './shared/permissions.js';
+
+export {
+  searchPartsQuery,
+  partLookupResult,
+  type SearchPartsQuery,
+  type PartLookupResult,
+} from './modules/parts-lookup/dtos/index.js';

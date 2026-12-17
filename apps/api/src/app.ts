@@ -17,6 +17,7 @@ import { authRoutes } from './modules/auth/auth.routes.js';
 import { categoriesRoutes } from './modules/categories/categories.routes.js';
 import { componentBatchesRoutes } from './modules/component-batches/component-batches.routes.js';
 import { componentsRoutes } from './modules/components/components.routes.js';
+import { partsLookupRoutes } from './modules/parts-lookup/parts-lookup.routes.js';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { manufacturersRoutes } from './modules/manufacturers/manufacturers.routes.js';
@@ -89,6 +90,7 @@ export function createApp(): Express {
   app.use('/api/v1/manufacturers', manufacturersRoutes);
   app.use('/api/v1/suppliers', suppliersRoutes);
   app.use('/api/v1/components', componentsRoutes);
+  app.use('/api/v1/parts', partsLookupRoutes);
   app.use('/api/v1/products', productsRoutes);
 
   // M2 inbound inventory

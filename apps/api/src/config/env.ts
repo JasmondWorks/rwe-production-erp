@@ -29,6 +29,17 @@ const envSchema = z.object({
    */
   SEED_ADMIN_EMAIL: z.string().optional(),
   SEED_ADMIN_PASSWORD: z.string().optional(),
+
+  /**
+   * Mouser Search API key, for looking a part up by number instead of typing
+   * its ratings in.
+   *
+   * OPTIONAL on purpose. Lookup is a convenience laid over composing a
+   * component by hand, and receiving a delivery must never depend on a third
+   * party being reachable — without a key the endpoint reports itself
+   * unavailable and the UI simply does not offer it.
+   */
+  MOUSER_API_KEY: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
