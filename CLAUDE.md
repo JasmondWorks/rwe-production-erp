@@ -497,6 +497,13 @@ deployment is retired.
 
 ## Not yet built
 
+`tests/unit/catalogue.test.ts` runs the seed's own validation at build time —
+every option list non-empty, duplicate-free and declared `select`, every field
+accepted by the contract schema. The seed checks the same things, but only
+when someone runs it against a real database; these fail in CI instead. The
+`inSku` assertion is deliberately an exact list: every rating in a SKU makes it
+less readable, so growth there should have to be argued for.
+
 No integration tests — the spec calls for Vitest + Supertest against a real
 Postgres, and Playwright for the two core flows. `RUN_HAS_OUTPUT` is
 implemented but untested. Opening-balance CSV import is not built. Storybook
