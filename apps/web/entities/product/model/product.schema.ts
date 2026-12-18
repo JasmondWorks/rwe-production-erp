@@ -11,5 +11,4 @@ export type {
   PutBomBody as PutBomValues,
   ProductResponse as Product,
   ProductDetailResponse as ProductDetail,
-  ProductBaseOption,
 } from "@erp/contracts";

@@ -86,14 +86,12 @@ export {
   putBomBody,
   productResponse,
   productDetailResponse,
-  productBaseOption,
   type CreateProductBody,
   type UpdateProductBody,
   type ListProductsQuery,
   type PutBomBody,
   type ProductResponse,
   type ProductDetailResponse,
-  type ProductBaseOption,
 } from './modules/products/dtos/index.js';
 
 export {

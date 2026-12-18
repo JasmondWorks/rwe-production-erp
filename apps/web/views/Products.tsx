@@ -2,20 +2,18 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useQueryState } from "nuqs";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ListTree, Pencil, Plus, Search, TriangleAlert } from "lucide-react";
 
 import {
-  createProductSchema,
-  useCreateProduct,
-  useProductBaseOptions,
+  updateProductSchema,
+  useProductModels,
   useProducts,
   useUpdateProduct,
-  type CreateProductValues,
   type Product,
+  type UpdateProductValues,
 } from "@/entities/product";
 import { useAuth } from "@/shared/auth/AuthProvider";
 import { ROUTES } from "@/shared/config/routes";
@@ -29,59 +27,41 @@ import { toast } from "@/shared/ui/toast";
 import { useMasterDataQuery } from "@/widgets/master-data";
 
 export default function Products() {
-  const router = useRouter();
   const { role } = useAuth();
   // Only ADMIN manages products and BOMs (FRD section 2).
   const canManage = role === "ADMIN";
 
-  // "Base products" collapses variants under their base; "All" is the flat
-  // list. Lives in the URL alongside search/page so a filtered view survives
-  // a refresh or travels in a link.
-  const [scope, setScope] = useQueryState("scope", { defaultValue: "all" });
+  // Filters by exact model, so every product sharing that model shows
+  // together. Lives in the URL alongside search/page so a filtered view
+  // survives a refresh or travels in a link.
+  const [model, setModel] = useQueryState("model", { defaultValue: "" });
   const listQuery = useMasterDataQuery();
-  const list = useProducts({ ...listQuery.query, scope });
-  const { options: baseOptions } = useProductBaseOptions();
-  const { createProduct, isCreating } = useCreateProduct();
+  const list = useProducts({ ...listQuery.query, model: model === "" ? undefined : model });
+  const { models } = useProductModels();
   const { updateProduct, isUpdating } = useUpdateProduct();
 
   const [editing, setEditing] = useState<Product | null>(null);
-  const [isOpen, setIsOpen] = useState(false);
 
-  const form = useForm<CreateProductValues>({
-    resolver: zodResolver(createProductSchema),
-    defaultValues: { name: "" },
+  const form = useForm<UpdateProductValues>({
+    resolver: zodResolver(updateProductSchema),
   });
 
   useEffect(() => {
-    form.reset(
-      editing
-        ? {
-            name: editing.name,
-            description: editing.description ?? undefined,
-            pcbLabelText: editing.pcbLabelText ?? undefined,
-          }
-        : { name: "", baseProductId: undefined },
-    );
+    if (!editing) return;
+    form.reset({
+      name: editing.name,
+      description: editing.description ?? undefined,
+      model: editing.model ?? undefined,
+      pcbLabelText: editing.pcbLabelText ?? undefined,
+    });
   }, [editing, form]);
 
-  const onSubmit = async (values: CreateProductValues) => {
+  const onSubmit = async (values: UpdateProductValues) => {
+    if (!editing) return;
     try {
-      if (editing) {
-        // Lineage is fixed at creation — never sent on an update.
-        const { baseProductId: _baseProductId, ...patch } = values;
-        await updateProduct({ id: editing.id, ...patch });
-        toast.success("Product updated");
-        setIsOpen(false);
-        setEditing(null);
-      } else {
-        const product = await createProduct(values);
-        toast.success(`${product.sku} added — now give it a bill of materials`);
-        setIsOpen(false);
-        setEditing(null);
-        // A product without a BOM cannot be produced, so the BOM editor is the
-        // next step, not an optional detour the user has to go find.
-        router.push(`${ROUTES.PRODUCTS}/${product.id}`);
-      }
+      await updateProduct({ id: editing.id, ...values });
+      toast.success("Product updated");
+      setEditing(null);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not save";
       form.setError("root", { message });
@@ -103,13 +83,13 @@ export default function Products() {
     },
     { key: "name", header: "Product", cell: (row) => row.name },
     {
-      key: "baseProduct",
-      header: "Variant of",
+      key: "model",
+      header: "Model",
       cell: (row) =>
-        row.baseProductSku ? (
-          <span className="font-mono text-caption text-text-2">{row.baseProductSku}</span>
+        row.model ? (
+          <Badge variant="secondary">{row.model}</Badge>
         ) : (
-          <Badge variant="secondary">Base</Badge>
+          <span className="text-text-3">—</span>
         ),
     },
     {
@@ -139,8 +119,9 @@ export default function Products() {
             header: "",
             cell: (row: Product) => (
               <div className="flex items-center justify-end gap-1">
-                {/* The pencil edits NAME and DESCRIPTION only — it cannot
-                    touch the BOM, so the BOM gets its own labelled way in. */}
+                {/* The pencil edits NAME, DESCRIPTION, MODEL and PCB label
+                    text only — it cannot touch the BOM, so the BOM gets its
+                    own labelled way in. */}
                 <Button asChild variant="outline" size="sm">
                   <Link href={`${ROUTES.PRODUCTS}/${row.id}`}>
                     <ListTree />
@@ -152,10 +133,7 @@ export default function Products() {
                   size="icon-sm"
                   aria-label={`Rename ${row.sku}`}
                   title="Edit name and description"
-                  onClick={() => {
-                    setEditing(row);
-                    setIsOpen(true);
-                  }}
+                  onClick={() => setEditing(row)}
                 >
                   <Pencil />
                 </Button>
@@ -173,15 +151,11 @@ export default function Products() {
         description="What you build. A product needs a bill of materials before a production run can start."
         actions={
           canManage ? (
-            <Button
-              size="sm"
-              onClick={() => {
-                setEditing(null);
-                setIsOpen(true);
-              }}
-            >
-              <Plus />
-              Add to catalogue
+            <Button asChild size="sm">
+              <Link href={`${ROUTES.PRODUCTS}/new`}>
+                <Plus />
+                Add to catalogue
+              </Link>
             </Button>
           ) : null
         }
@@ -197,15 +171,16 @@ export default function Products() {
           className="max-w-xs"
         />
         <InputGroup
-          label="Show"
+          label="Model"
           type="select"
+          placeholder="All models"
           options={[
-            { value: "all", label: "All products" },
-            { value: "base", label: "Base products only" },
+            { value: "", label: "All models" },
+            ...models.map((item) => ({ value: item, label: item })),
           ]}
-          value={scope}
-          onValueChange={(next) => void setScope(next === "all" ? null : next)}
-          className="max-w-48"
+          value={model}
+          onValueChange={(next) => void setModel(next === "" ? null : next)}
+          className="max-w-56"
         />
       </div>
 
@@ -232,15 +207,12 @@ export default function Products() {
       />
 
       <Modal
-        isOpen={isOpen}
-        onClose={() => {
-          setIsOpen(false);
-          setEditing(null);
-        }}
-        title={editing ? `Edit ${editing.sku}` : "Add to catalogue"}
+        isOpen={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        title={editing ? `Edit ${editing.sku}` : ""}
         cancelText="Cancel"
-        confirmText={isCreating || isUpdating ? "Saving…" : "Save"}
-        isConfirmDisabled={isCreating || isUpdating}
+        confirmText={isUpdating ? "Saving…" : "Save"}
+        isConfirmDisabled={isUpdating}
         onConfirm={form.handleSubmit(onSubmit, (invalid) => {
           if (process.env.NODE_ENV !== "production") {
             console.warn("validation failed:", invalid);
@@ -251,7 +223,6 @@ export default function Products() {
         <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
           <InputGroup
             label="Name"
-            required
             error={form.formState.errors.name?.message}
             {...form.register("name")}
           />
@@ -261,6 +232,21 @@ export default function Products() {
             error={form.formState.errors.description?.message}
             {...form.register("description")}
           />
+          <Controller
+            control={form.control}
+            name="model"
+            render={({ field }) => (
+              <InputGroup
+                label="Model"
+                type="combobox"
+                helpText="Products sharing a model are associated with each other — pick an existing one or type a new name."
+                options={models.map((item) => ({ value: item, label: item }))}
+                value={field.value ?? ""}
+                onValueChange={(next) => field.onChange(next === "" ? undefined : next)}
+                error={form.formState.errors.model?.message}
+              />
+            )}
+          />
           <InputGroup
             label="PCB label text"
             type="textarea"
@@ -268,30 +254,6 @@ export default function Products() {
             error={form.formState.errors.pcbLabelText?.message}
             {...form.register("pcbLabelText")}
           />
-          {/* Base product is fixed for the variant's lifetime once set, so it
-              only makes sense while creating — editing an existing product
-              never shows this field. */}
-          {!editing ? (
-            <Controller
-              control={form.control}
-              name="baseProductId"
-              render={({ field }) => (
-                <InputGroup
-                  label="Base product"
-                  type="select"
-                  helpText="Leave unset for a base product. Pick one to add this as a variant/model of it."
-                  placeholder="None (this is a base product)"
-                  options={baseOptions.map((option) => ({
-                    value: option.id,
-                    label: `${option.sku} — ${option.name}`,
-                  }))}
-                  value={field.value ?? ""}
-                  onValueChange={(next) => field.onChange(next === "" ? undefined : next)}
-                  error={form.formState.errors.baseProductId?.message}
-                />
-              )}
-            />
-          ) : null}
         </form>
       </Modal>
     </section>

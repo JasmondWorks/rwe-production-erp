@@ -29,14 +29,14 @@ export function useProducts(query?: QueryOptions) {
   };
 }
 
-/** Base-eligible products, for the "base product" picker on a new variant. */
-export function useProductBaseOptions() {
-  const result = useServerActionQuery(productKeys.list({ scope: "base-options" }), () =>
-    actions.getProductBaseOptionsAction(),
+/** Every model in use, for the model filter and the create form's suggestions. */
+export function useProductModels() {
+  const result = useServerActionQuery(productKeys.list({ scope: "models" }), () =>
+    actions.getProductModelsAction(),
   );
 
   return {
-    options: result.data ?? [],
+    models: result.data ?? [],
     isLoading: result.isLoading,
   };
 }

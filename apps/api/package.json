@@ -5,10 +5,10 @@
   "type": "module",
   "main": "dist/server.js",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "node init && tsx watch src/server.ts",
     "prebuild": "pnpm --filter @erp/contracts run build && prisma generate",
-    "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/server.js",
+    "build": "node init && tsc -p tsconfig.build.json",
+    "start": "node init && node dist/server.js",
     "pretypecheck": "pnpm --filter @erp/contracts run build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",

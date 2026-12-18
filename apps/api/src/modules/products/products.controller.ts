@@ -23,8 +23,8 @@ export const productsController = {
     ok(res, { product: await productsService.getDetail(id) });
   }) satisfies RequestHandler,
 
-  listBaseOptions: (async (_req, res) => {
-    ok(res, { products: await productsService.baseOptions() });
+  listModels: (async (_req, res) => {
+    ok(res, { models: await productsService.models() });
   }) satisfies RequestHandler,
 
   create: (async (req, res) => {

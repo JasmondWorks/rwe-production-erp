@@ -16,10 +16,7 @@ import type {
 } from '@erp/contracts/modules/products/dtos/index';
 import { productsRepository, type BomRow } from './products.repository.js';
 
-type ProductWithCount = Product & {
-  _count: { bomItems: number };
-  baseProduct: { id: string; sku: string; name: string } | null;
-};
+type ProductWithCount = Product & { _count: { bomItems: number } };
 
 function toProductResponse(row: ProductWithCount): ProductResponse {
   return {
@@ -27,11 +24,10 @@ function toProductResponse(row: ProductWithCount): ProductResponse {
     sku: row.sku,
     name: row.name,
     description: row.description,
+    model: row.model,
     pcbLabelText: row.pcbLabelText,
     isActive: row.isActive,
     bomItemCount: row._count.bomItems,
-    baseProductId: row.baseProduct?.id ?? null,
-    baseProductSku: row.baseProduct?.sku ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -58,6 +54,7 @@ export const productsService = {
   ): Promise<{ products: ProductResponse[]; meta: PageMeta }> {
     const where: Prisma.ProductWhereInput = {
       ...(query.isActive === undefined ? {} : { isActive: query.isActive }),
+      ...(query.model ? { model: query.model } : {}),
       ...(query.q
         ? {
             OR: [
@@ -66,13 +63,6 @@ export const productsService = {
             ],
           }
         : {}),
-      // An explicit base overrides scope: "show this base's variants" is a
-      // different question from "show only products with no base".
-      ...(query.baseProductId
-        ? { baseProductId: query.baseProductId }
-        : query.scope === 'base'
-          ? { baseProductId: null }
-          : {}),
     };
 
     const [rows, total] = await Promise.all([
@@ -113,23 +103,13 @@ export const productsService = {
     };
   },
 
-  /** Products a new variant can point at: bases only, one level deep. */
-  async baseOptions(): Promise<{ id: string; sku: string; name: string }[]> {
-    return productsRepository.listBaseOptions();
+  /** Every model in use, newest-filter-friendly — for the model filter and the create form's suggestions. */
+  async models(): Promise<string[]> {
+    const rows = await productsRepository.listModels();
+    return rows.map((row) => row.model).filter((model): model is string => model !== null);
   },
 
   async create(input: CreateProductBody): Promise<ProductDetailResponse> {
-    if (input.baseProductId) {
-      const base = await productsRepository.findById(input.baseProductId);
-      if (!base) throw new NotFoundError('NOT_FOUND', 'No such base product');
-      if (base.baseProductId) {
-        throw new ConflictError(
-          'INVALID_BASE_PRODUCT',
-          'That product is itself a variant and cannot be used as a base',
-        );
-      }
-    }
-
     const product = await prisma.$transaction(async (tx) => {
       const sku = await issueCode(tx, CODE_PREFIX.PRODUCT);
       return productsRepository.insert(
@@ -137,10 +117,8 @@ export const productsService = {
           sku,
           name: input.name,
           description: input.description ?? null,
+          model: input.model ?? null,
           pcbLabelText: input.pcbLabelText ?? null,
-          ...(input.baseProductId
-            ? { baseProduct: { connect: { id: input.baseProductId } } }
-            : {}),
         },
         tx,
       );
@@ -169,6 +147,7 @@ export const productsService = {
       // SKU is immutable after creation.
       ...(patch.name === undefined ? {} : { name: patch.name }),
       ...(patch.description === undefined ? {} : { description: patch.description }),
+      ...(patch.model === undefined ? {} : { model: patch.model }),
       ...(patch.pcbLabelText === undefined ? {} : { pcbLabelText: patch.pcbLabelText }),
       ...(patch.isActive === undefined ? {} : { isActive: patch.isActive }),
     });

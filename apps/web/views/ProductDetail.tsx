@@ -137,9 +137,7 @@ export default function ProductDetail({
         description={product.name}
         badge={
           <div className="flex items-center gap-2">
-            {product.baseProductSku ? (
-              <Badge variant="accent">Variant of {product.baseProductSku}</Badge>
-            ) : null}
+            {product.model ? <Badge variant="secondary">{product.model}</Badge> : null}
             {product.isActive ? null : <Badge variant="secondary">Inactive</Badge>}
           </div>
         }

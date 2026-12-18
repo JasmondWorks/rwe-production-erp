@@ -276,18 +276,17 @@ model Product {
   /// what gets printed and stuck on hardware.
   pcbLabelText String?
 
-  /// One level only: a variant points at its base, a base has none. Enforced
-  /// in the service layer, not here — a base product with its own
-  /// baseProductId would make "the base" ambiguous to walk.
-  baseProductId String?
-  baseProduct   Product?  @relation("ProductVariants", fields: [baseProductId], references: [id])
-  variants      Product[] @relation("ProductVariants")
+  /// Free text naming the model/family a product belongs to. Symmetric, not
+  /// hierarchical: any products sharing the same value are "the same model"
+  /// to each other, with none of them distinguished as a base the others
+  /// point at.
+  model String?
 
   bomItems BomItem[]
   batches  ProductionBatch[]
   finished FinishedMovement[]
 
-  @@index([baseProductId])
+  @@index([model])
 }
 
 /// How much of one component one unit of a product needs.

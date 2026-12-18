@@ -2,7 +2,7 @@ export {
   productKeys,
   useProducts,
   useProduct,
-  useProductBaseOptions,
+  useProductModels,
   useCreateProduct,
   useUpdateProduct,
   usePutBom,
@@ -15,7 +15,6 @@ export {
 export type {
   Product,
   ProductDetail,
-  ProductBaseOption,
   CreateProductValues,
   UpdateProductValues,
   PutBomValues,

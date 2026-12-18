@@ -17,11 +17,7 @@ interface RawBomRow extends Omit<BomRow, 'onHand'> {
 }
 
 export const productsRepository = {
-  findById: (id: string, db: Db = prisma) =>
-    db.product.findUnique({
-      where: { id },
-      include: { baseProduct: { select: { id: true, sku: true, name: true } } },
-    }),
+  findById: (id: string, db: Db = prisma) => db.product.findUnique({ where: { id } }),
 
   findBySku: (sku: string, db: Db = prisma) => db.product.findUnique({ where: { sku } }),
 
@@ -42,18 +38,16 @@ export const productsRepository = {
       orderBy,
       skip,
       take,
-      include: {
-        _count: { select: { bomItems: true } },
-        baseProduct: { select: { id: true, sku: true, name: true } },
-      },
+      include: { _count: { select: { bomItems: true } } },
     }),
 
-  /** Base-eligible products: no base of their own, so a variant chain stays one level deep. */
-  listBaseOptions: (db: Db = prisma) =>
+  /** Every distinct model in use, for the "group by model" filter and the create form's suggestions. */
+  listModels: (db: Db = prisma) =>
     db.product.findMany({
-      where: { baseProductId: null, isActive: true },
-      orderBy: { sku: 'asc' },
-      select: { id: true, sku: true, name: true },
+      where: { model: { not: null } },
+      distinct: ['model'],
+      orderBy: { model: 'asc' },
+      select: { model: true },
     }),
 
   count: (where: Prisma.ProductWhereInput, db: Db = prisma) => db.product.count({ where }),
