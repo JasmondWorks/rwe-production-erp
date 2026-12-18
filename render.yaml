@@ -56,7 +56,7 @@ services:
       # Optional. Mouser Search API key, for looking a part up by number when
       # composing a component. Leave unset and the lookup field simply does not
       # appear — intake must never depend on a third party being reachable.
-      - key: MOUSER_API_KEY
+      - key: MOUSER_SEARCH_API_KEY
         sync: false
       - key: LOG_LEVEL
         value: info

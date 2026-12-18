@@ -20,11 +20,11 @@ const TIMEOUT_MS = 8_000;
 export const partsLookupService = {
   /** Whether lookup is configured at all. The UI hides the field when not. */
   isConfigured(): boolean {
-    return Boolean(env.MOUSER_API_KEY);
+    return Boolean(env.MOUSER_SEARCH_API_KEY);
   },
 
   async search(query: string): Promise<PartLookupResult[]> {
-    if (!env.MOUSER_API_KEY) {
+    if (!env.MOUSER_SEARCH_API_KEY) {
       // 503 rather than 500: nothing is broken, the feature is simply not
       // switched on, and the caller should carry on without it.
       throw new AppError(
@@ -36,7 +36,7 @@ export const partsLookupService = {
 
     let response: Response;
     try {
-      response = await fetch(`${MOUSER_SEARCH_URL}?apiKey=${encodeURIComponent(env.MOUSER_API_KEY)}`, {
+      response = await fetch(`${MOUSER_SEARCH_URL}?apiKey=${encodeURIComponent(env.MOUSER_SEARCH_API_KEY)}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({

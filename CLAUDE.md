@@ -375,7 +375,7 @@ filesystem the specifier `@/shared/ui/Modal` is ambiguous with
 
 ## Part lookup — optional, and never load-bearing
 
-`MOUSER_API_KEY` switches on `/api/v1/parts/search`, which looks a part up by
+`MOUSER_SEARCH_API_KEY` switches on `/api/v1/parts/search`, which looks a part up by
 number and pre-fills the compose form. **It is optional on purpose.** Receiving
 a delivery cannot wait on a third party, so with no key the endpoint answers
 503 `LOOKUP_UNAVAILABLE`, the UI hides the field, and composing by hand works
@@ -392,6 +392,23 @@ part most likely to be wrong — Mouser's category names are prose and its
 attribute units vary by manufacturer. The original `\bled\b` rule matched
 nothing, since every Mouser category is plural ("Standard LEDs - SMD"), which
 is what the tests caught first.
+
+A live call against the configured key turned up a bigger gap: on a standard
+Search API key, `ProductAttributes` carries only packaging facts (`Packaging`,
+`Standard Pack Qty`) — resistance, tolerance, power, voltage and package are
+not there at all, on either the keyword or the part-number endpoint. They ARE
+in `Description`, loosely formatted and ordered differently per category, so
+`parseDescription` extracts them from there and only fills in what structured
+attributes did not already supply. A richer account tier would still win,
+since structured data is tried first.
+
+A plain "voltage rating" also means a different field per category — `v_max`
+on a transistor, `vr` on a diode, `voltage` as-is on a capacitor — and
+`applySuggestion` only ever reads `part.attributes[field.key]`, so a value
+under the wrong key is wasted rather than wrong. `remapVoltage` moves it onto
+the field the category actually uses, and drops it outright for a category
+known to have none (a resistor has no voltage rating) rather than leaving a
+dead guess under a key nothing reads.
 
 A suggestion is only ever pre-filled **if the category already offers that
 exact value**. Anything else is left blank for a person to choose: a value

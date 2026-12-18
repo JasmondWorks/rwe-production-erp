@@ -39,7 +39,7 @@ const envSchema = z.object({
    * party being reachable — without a key the endpoint reports itself
    * unavailable and the UI simply does not offer it.
    */
-  MOUSER_API_KEY: z.string().optional(),
+  MOUSER_SEARCH_API_KEY: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
