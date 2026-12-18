@@ -1,6 +1,8 @@
 // NOT "use server". See the note below — this is deliberate and load-bearing.
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -180,23 +182,29 @@ function parseSetCookie(raw: string): {
 }
 
 /**
- * Debug-only request/response logging (DEBUG_SESSION=1). Never on by default:
- * it prints the raw session JWT and request/response bodies to the terminal
- * running the Next.js server — Server Actions execute there, not in the
- * browser, which is why there is otherwise no way to see any of this.
+ * Debug-only request/response logging (DEBUG_SESSION=1). Never on by default,
+ * and refused outright in production regardless of the env var: it prints
+ * request/response bodies to the terminal running the Next.js server — Server
+ * Actions execute there, not in the browser, which is why there is otherwise
+ * no way to see any of this.
+ *
+ * The session cookie itself is never printed — only a short, non-reversible
+ * fingerprint, so a captured log cannot be replayed as a session.
  */
-const DEBUG_SESSION = process.env.DEBUG_SESSION === "1";
+const DEBUG_SESSION = process.env.DEBUG_SESSION === "1" && process.env.NODE_ENV !== "production";
 let debugRequestCounter = 0;
 const RULE = "─".repeat(72);
 
-/** Redacts any key that looks like a password, anywhere in the shape. */
+/** Redacts any key that looks like a credential, anywhere in the shape. */
 function redactSecrets(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redactSecrets);
   if (value && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value).map(([key, val]) => [
         key,
-        /password/i.test(key) ? "[redacted]" : redactSecrets(val),
+        /password|token|secret|authorization|cookie|api[_-]?key/i.test(key)
+          ? "[redacted]"
+          : redactSecrets(val),
       ]),
     );
   }
@@ -211,11 +219,17 @@ function logBlock(value: unknown): string {
     .join("\n");
 }
 
+/** A short, non-reversible stand-in for a credential — enough to correlate log lines, never enough to replay. */
+function fingerprint(token: string): string {
+  if (token === "(none — request is unauthenticated)") return token;
+  return `sha256:${createHash("sha256").update(token).digest("hex").slice(0, 12)}`;
+}
+
 function logRequest(id: number, method: string, url: string, token: string, body: unknown): void {
   if (!DEBUG_SESSION) return;
   console.log(
     `\n┌─ #${id} → ${method} ${url}\n${RULE}\n` +
-      `  Token: ${token}\n` +
+      `  Token: ${fingerprint(token)}\n` +
       `  Body:${body === undefined ? " (none)" : `\n${logBlock(redactSecrets(body))}`}\n` +
       `└${RULE}`,
   );
