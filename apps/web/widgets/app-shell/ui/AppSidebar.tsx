@@ -38,7 +38,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { href: ROUTES.PRODUCTION, label: "Production", group: "operations", icon: Factory },
   { href: ROUTES.TRACE, label: "Trace & Recall", group: "operations", icon: ScanSearch },
   { href: ROUTES.SOURCES, label: "Parts Sources", group: "catalog", icon: Truck },
-  { href: ROUTES.PRODUCTS, label: "Products", group: "catalog", icon: CircuitBoard },
+  { href: ROUTES.PRODUCTS, label: "Products Catalogue", group: "catalog", icon: CircuitBoard },
 ];
 
 function NavLink({

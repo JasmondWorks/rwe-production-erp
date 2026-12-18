@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Save, Trash2 } from "lucide-react";
 
 import { componentHooks } from "@/entities/component";
 import { usePutBom, type ProductDetail } from "@/entities/product";
@@ -178,13 +178,14 @@ export function BomEditor({ product }: { product: ProductDetail }) {
       <div className="flex flex-wrap items-end gap-3">
         <InputGroup
           label="Add a component"
-          type="select"
+          type="combobox"
+          allowCreate={false}
           placeholder={
             components.isLoading
               ? "Loading…"
               : available.length === 0
                 ? "All components are on the BOM"
-                : "Pick a component"
+                : "Search by SKU or name"
           }
           options={available.map((component) => ({
             value: component.id,
@@ -193,16 +194,19 @@ export function BomEditor({ product }: { product: ProductDetail }) {
               : `${component.sku} — ${component.name}`,
           }))}
           value=""
-          onValueChange={(componentId) => {
-            if (!componentId) return;
-            setDraft((current) => [...current, { componentId, qtyPerUnit: 1 }]);
+          onValueChange={(next) => {
+            // The combobox also fires this on every keystroke of a search
+            // query; only an id that matches an available component is an
+            // actual pick, not a value still being typed.
+            const picked = available.find((component) => component.id === next);
+            if (!picked) return;
+            setDraft((current) => [
+              ...current,
+              { componentId: picked.id, qtyPerUnit: 1 },
+            ]);
           }}
           className="max-w-sm"
         />
-        <Button type="button" variant="outline" size="sm" disabled={available.length === 0}>
-          <Plus />
-          Pick above to add
-        </Button>
       </div>
 
       <div className="flex items-center gap-3 border-t border-card-line pt-4">

@@ -19,6 +19,7 @@ export const CODE_PREFIX = {
    * mixes two sources, and is used whole and immediately.
    */
   ROLL_OVER: 'RO',
+  PRODUCT: 'PR',
 } as const;
 
 export type CodePrefix = (typeof CODE_PREFIX)[keyof typeof CODE_PREFIX];

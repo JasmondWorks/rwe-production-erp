@@ -1,15 +1,63 @@
 "use client";
 
+import { useState } from "react";
+import { Printer } from "lucide-react";
+
 import { BomEditor } from "@/features/products/bom-editor";
-import { useProduct } from "@/entities/product";
+import { PcbLabelCard, useProduct, type ProductDetail as ProductDetailData } from "@/entities/product";
 import { ROUTES } from "@/shared/config/routes";
+import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Badge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { ErrorStateAlert } from "@/shared/ui/error-alert";
 import { Loader } from "@/shared/ui/loader";
+import Modal from "@/shared/ui/modal";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Table, type TableColumn } from "@/shared/ui/Table";
 import { H3, Muted } from "@/shared/ui/typography";
+
+/**
+ * The PCB label, on demand rather than mounted with the page — it needs no
+ * request (every field it shows is already on `product`), but the print
+ * dialog firing the instant this page loads would be a surprise.
+ */
+function PrintLabelModal({
+  product,
+  onClose,
+}: {
+  product: ProductDetailData;
+  onClose: () => void;
+}) {
+  return (
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={`Label for ${product.sku}`}
+      className="sm:max-w-[420px]"
+      confirmText="Done"
+      onConfirm={onClose}
+    >
+      <div className="flex flex-col gap-4">
+        <Alert className="print:hidden">
+          <AlertDescription>
+            <Muted>
+              What is printed comes from this product&apos;s PCB label text —
+              edit the product to change it.
+            </Muted>
+          </AlertDescription>
+        </Alert>
+        <div className="flex justify-end print:hidden">
+          <Button type="button" variant="outline" size="sm" onClick={() => window.print()}>
+            <Printer />
+            Print label
+          </Button>
+        </div>
+        <PcbLabelCard product={product} />
+      </div>
+    </Modal>
+  );
+}
 
 interface BomRow {
   componentId: string;
@@ -63,6 +111,7 @@ export default function ProductDetail({
   canManage: boolean;
 }) {
   const { product, isLoading, isError, error } = useProduct(productId);
+  const [isPrinting, setIsPrinting] = useState(false);
 
   if (isLoading) {
     return (
@@ -87,9 +136,24 @@ export default function ProductDetail({
         titleClassName="font-mono tracking-tight"
         description={product.name}
         badge={
-          product.isActive ? null : <Badge variant="secondary">Inactive</Badge>
+          <div className="flex items-center gap-2">
+            {product.baseProductSku ? (
+              <Badge variant="accent">Variant of {product.baseProductSku}</Badge>
+            ) : null}
+            {product.isActive ? null : <Badge variant="secondary">Inactive</Badge>}
+          </div>
+        }
+        actions={
+          <Button variant="outline" size="sm" onClick={() => setIsPrinting(true)}>
+            <Printer />
+            Print PCB label
+          </Button>
         }
       />
+
+      {isPrinting ? (
+        <PrintLabelModal product={product} onClose={() => setIsPrinting(false)} />
+      ) : null}
 
       <Card className="gap-1.5 border-l-4 border-l-accent p-5">
         <span className="text-caption font-medium text-text-2">

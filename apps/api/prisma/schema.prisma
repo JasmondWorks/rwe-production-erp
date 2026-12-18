@@ -270,9 +270,24 @@ model Product {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  /// What is printed on the finished board's own label — silkscreen text,
+  /// revision, whatever the assembler needs on the PCB itself. Separate from
+  /// `description`: that is for people reading the catalogue, this is for
+  /// what gets printed and stuck on hardware.
+  pcbLabelText String?
+
+  /// One level only: a variant points at its base, a base has none. Enforced
+  /// in the service layer, not here — a base product with its own
+  /// baseProductId would make "the base" ambiguous to walk.
+  baseProductId String?
+  baseProduct   Product?  @relation("ProductVariants", fields: [baseProductId], references: [id])
+  variants      Product[] @relation("ProductVariants")
+
   bomItems BomItem[]
   batches  ProductionBatch[]
   finished FinishedMovement[]
+
+  @@index([baseProductId])
 }
 
 /// How much of one component one unit of a product needs.

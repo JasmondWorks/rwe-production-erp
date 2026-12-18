@@ -1,11 +1,13 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { prisma } from './shared/db/prisma.js';
+import { startScheduledJobs } from './shared/jobs/scheduler.js';
 import { logger } from './shared/utils/logger.js';
 
 const app = createApp();
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT, env: env.NODE_ENV }, 'API listening');
+  startScheduledJobs();
 });
 
 async function shutdown(signal: string): Promise<void> {

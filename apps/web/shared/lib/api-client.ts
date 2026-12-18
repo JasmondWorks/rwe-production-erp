@@ -179,6 +179,57 @@ function parseSetCookie(raw: string): {
   return { name, value, options };
 }
 
+/**
+ * Debug-only request/response logging (DEBUG_SESSION=1). Never on by default:
+ * it prints the raw session JWT and request/response bodies to the terminal
+ * running the Next.js server — Server Actions execute there, not in the
+ * browser, which is why there is otherwise no way to see any of this.
+ */
+const DEBUG_SESSION = process.env.DEBUG_SESSION === "1";
+let debugRequestCounter = 0;
+const RULE = "─".repeat(72);
+
+/** Redacts any key that looks like a password, anywhere in the shape. */
+function redactSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactSecrets);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, val]) => [
+        key,
+        /password/i.test(key) ? "[redacted]" : redactSecrets(val),
+      ]),
+    );
+  }
+  return value;
+}
+
+/** Pretty-prints a value with every line indented under a label. */
+function logBlock(value: unknown): string {
+  return JSON.stringify(value, null, 2)
+    .split("\n")
+    .map((line) => `  ${line}`)
+    .join("\n");
+}
+
+function logRequest(id: number, method: string, url: string, token: string, body: unknown): void {
+  if (!DEBUG_SESSION) return;
+  console.log(
+    `\n┌─ #${id} → ${method} ${url}\n${RULE}\n` +
+      `  Token: ${token}\n` +
+      `  Body:${body === undefined ? " (none)" : `\n${logBlock(redactSecrets(body))}`}\n` +
+      `└${RULE}`,
+  );
+}
+
+function logResponse(id: number, status: number, statusText: string, body: unknown): void {
+  if (!DEBUG_SESSION) return;
+  console.log(
+    `┌─ #${id} ← ${status} ${statusText}\n${RULE}\n` +
+      `  Body:${body === undefined || body === null ? " (none)" : `\n${logBlock(redactSecrets(body))}`}\n` +
+      `└${RULE}\n`,
+  );
+}
+
 async function forwardSetCookies(headers: Headers): Promise<void> {
   const setCookies = headers.getSetCookie?.() ?? [];
   if (setCookies.length === 0) return;
@@ -209,11 +260,15 @@ export async function apiClient<T>(
     ...(isFormData ? {} : { "Content-Type": "application/json" }),
   };
 
+  let token = "(none — request is unauthenticated)";
   if (!skipAuth) {
     const session = (await cookies()).get(SESSION_COOKIE);
     // Forwarding the cookie is what lets a Server Action authenticate without
     // the client passing anything.
-    if (session) requestHeaders.cookie = `${SESSION_COOKIE}=${session.value}`;
+    if (session) {
+      requestHeaders.cookie = `${SESSION_COOKIE}=${session.value}`;
+      token = session.value;
+    }
   }
 
   // The API's Origin check rejects a mutation whose Origin is not WEB_ORIGIN.
@@ -221,12 +276,16 @@ export async function apiClient<T>(
     requestHeaders.origin = process.env.WEB_ORIGIN;
   }
 
+  const url = `${baseUrl()}/api/v1${endpoint}${buildQuery(params)}`;
+  const requestId = DEBUG_SESSION ? ++debugRequestCounter : 0;
+  logRequest(requestId, method, url, token, isFormData ? "(FormData, not logged)" : body);
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl()}/api/v1${endpoint}${buildQuery(params)}`, {
+    response = await fetch(url, {
       method,
       headers: requestHeaders,
       body: isFormData ? (body as FormData) : body === undefined ? undefined : JSON.stringify(body),
@@ -249,9 +308,13 @@ export async function apiClient<T>(
 
   await forwardSetCookies(response.headers);
 
-  if (response.status === 204) return undefined as T;
+  if (response.status === 204) {
+    logResponse(requestId, response.status, response.statusText, undefined);
+    return undefined as T;
+  }
 
   const payload: unknown = await response.json().catch(() => null);
+  logResponse(requestId, response.status, response.statusText, payload);
 
   if (!response.ok) {
     const errorBody = payload as ApiErrorBody | null;

@@ -2,6 +2,7 @@ export {
   productKeys,
   useProducts,
   useProduct,
+  useProductBaseOptions,
   useCreateProduct,
   useUpdateProduct,
   usePutBom,
@@ -14,7 +15,9 @@ export {
 export type {
   Product,
   ProductDetail,
+  ProductBaseOption,
   CreateProductValues,
   UpdateProductValues,
   PutBomValues,
 } from "./model/product.schema";
+export { PcbLabelCard } from "./ui/PcbLabelCard";

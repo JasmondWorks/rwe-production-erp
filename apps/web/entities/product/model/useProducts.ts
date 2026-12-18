@@ -29,6 +29,18 @@ export function useProducts(query?: QueryOptions) {
   };
 }
 
+/** Base-eligible products, for the "base product" picker on a new variant. */
+export function useProductBaseOptions() {
+  const result = useServerActionQuery(productKeys.list({ scope: "base-options" }), () =>
+    actions.getProductBaseOptionsAction(),
+  );
+
+  return {
+    options: result.data ?? [],
+    isLoading: result.isLoading,
+  };
+}
+
 export function useProduct(id: string | undefined) {
   const result = useServerActionQuery(
     productKeys.detail(id ?? ""),

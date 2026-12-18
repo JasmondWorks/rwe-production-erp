@@ -109,7 +109,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         <div
           className={cn("grid w-full items-center gap-1.5", wrapperClassName)}
         >
-          {label ? <Label htmlFor={inputId}>{label}</Label> : null}
+          {label ? (
+            <Label htmlFor={inputId} required={props.required}>
+              {label}
+            </Label>
+          ) : null}
           <textarea
             id={inputId}
             name={name}
@@ -144,7 +148,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         <div
           className={cn("grid w-full items-center gap-1.5", wrapperClassName)}
         >
-          {label ? <Label htmlFor={inputId}>{label}</Label> : null}
+          {label ? (
+            <Label htmlFor={inputId} required={props.required}>
+              {label}
+            </Label>
+          ) : null}
           <Select
             value={value === undefined ? undefined : String(value)}
             disabled={disabled}
@@ -190,6 +198,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         <ComboboxBranch
           inputId={inputId}
           label={label}
+          required={props.required}
           name={name}
           disabled={disabled}
           options={options ?? []}
@@ -210,7 +219,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     if (type === "radio") {
       return (
         <div className={cn("grid w-full gap-2", wrapperClassName)}>
-          {label ? <Label>{label}</Label> : null}
+          {label ? (
+            <Label required={props.required}>{label}</Label>
+          ) : null}
           <RadioGroup
             value={value === undefined ? undefined : String(value)}
             disabled={disabled}
@@ -278,7 +289,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             className={className}
           />
           {label ? (
-            <Label htmlFor={inputId} className="font-normal">
+            <Label htmlFor={inputId} className="font-normal" required={props.required}>
               {label}
             </Label>
           ) : null}
@@ -311,7 +322,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
 
     return (
       <div className={cn("grid w-full items-center gap-1.5", wrapperClassName)}>
-        {label ? <Label htmlFor={inputId}>{label}</Label> : null}
+        {label ? (
+          <Label htmlFor={inputId} required={props.required}>
+            {label}
+          </Label>
+        ) : null}
         <div
           className={cn(CONTROL_ROW, type === "number" && "numeric", className)}
         >
@@ -361,6 +376,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
 function ComboboxBranch({
   inputId,
   label,
+  required,
   name,
   disabled,
   options,
@@ -376,6 +392,7 @@ function ComboboxBranch({
 }: {
   inputId: string;
   label?: string;
+  required?: boolean;
   name?: string;
   disabled?: boolean;
   options: InputOption[];
@@ -431,7 +448,11 @@ function ComboboxBranch({
 
   return (
     <div className={cn("grid w-full items-center gap-1.5", wrapperClassName)}>
-      {label ? <Label htmlFor={inputId}>{label}</Label> : null}
+      {label ? (
+        <Label htmlFor={inputId} required={required}>
+          {label}
+        </Label>
+      ) : null}
       <div className="relative">
         <div className={cn(CONTROL_ROW, className)}>
           <input
@@ -480,7 +501,21 @@ function ComboboxBranch({
             }}
             className={BARE_INPUT}
           />
-          <ChevronDown className="size-4 shrink-0 text-text-3" aria-hidden />
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Toggle options"
+            disabled={disabled}
+            // onMouseDown + preventDefault, same trick as the option
+            // buttons: stops the input's onBlur from firing first.
+            onMouseDown={(event) => {
+              event.preventDefault();
+              setIsOpen((open) => !open);
+            }}
+            className="shrink-0 disabled:pointer-events-none"
+          >
+            <ChevronDown className="size-4 text-text-3" aria-hidden />
+          </button>
         </div>
 
         {isOpen ? (

@@ -112,7 +112,11 @@ export const InputGroup = React.forwardRef<HTMLInputElement, InputGroupProps>(
     if (children) {
       return (
         <div className={cn("flex flex-col gap-y-2", className)}>
-          {label ? <Label htmlFor={fieldId}>{label}</Label> : null}
+          {label ? (
+            <Label htmlFor={fieldId} required={props.required}>
+              {label}
+            </Label>
+          ) : null}
           {children}
           {errorNode}
         </div>

@@ -415,6 +415,25 @@ exact value**. Anything else is left blank for a person to choose: a value
 outside the option set cannot be selected, so filling it in would leave the
 form looking chosen and submitting empty.
 
+## Low-stock digest — optional, in-process, all-or-nothing
+
+A daily email listing every component at or below reorder level
+(`src/modules/notifications/low-stock.notifier.ts`), scheduled by
+`node-cron` inside the single API process (`src/shared/jobs/scheduler.ts`) —
+no separate worker service. SMTP via `nodemailer`
+(`src/shared/mail/mailer.ts`), same optional-integration shape as the Mouser
+key: six env vars (`SMTP_HOST/PORT/USER/PASS/FROM`,
+`LOW_STOCK_ALERT_EMAILS`) and if any is unset the job never schedules, rather
+than the API failing to boot or half-sending.
+
+`isMailConfigured` treats the six as all-or-nothing rather than best-effort —
+a host set without credentials is a misconfiguration worth noticing, not a
+state to quietly limp through. `LOW_STOCK_ALERT_HOUR` (default 7, UTC)
+controls the time; a missed run (the free Render plan can sleep) is
+self-healing, since the next day's digest covers the same shortfall, which
+is the trade that makes an in-process cron acceptable here where it would not
+be for anything time-critical.
+
 ## Shared contracts
 
 `packages/contracts` is a standalone workspace package (`@erp/contracts`)

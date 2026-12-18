@@ -3,6 +3,7 @@ import type { Prisma, Product } from '@prisma/client';
 import { prisma } from '../../shared/db/prisma.js';
 import { ConflictError, NotFoundError } from '../../shared/errors/index.js';
 import { pageMeta, type PageMeta } from '../../shared/http/respond.js';
+import { CODE_PREFIX, issueCode } from '../../shared/utils/codes.js';
 import { componentsService } from '../components/components.service.js';
 
 import type {
@@ -15,7 +16,10 @@ import type {
 } from '@erp/contracts/modules/products/dtos/index';
 import { productsRepository, type BomRow } from './products.repository.js';
 
-type ProductWithCount = Product & { _count: { bomItems: number } };
+type ProductWithCount = Product & {
+  _count: { bomItems: number };
+  baseProduct: { id: string; sku: string; name: string } | null;
+};
 
 function toProductResponse(row: ProductWithCount): ProductResponse {
   return {
@@ -23,8 +27,11 @@ function toProductResponse(row: ProductWithCount): ProductResponse {
     sku: row.sku,
     name: row.name,
     description: row.description,
+    pcbLabelText: row.pcbLabelText,
     isActive: row.isActive,
     bomItemCount: row._count.bomItems,
+    baseProductId: row.baseProduct?.id ?? null,
+    baseProductSku: row.baseProduct?.sku ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -59,6 +66,13 @@ export const productsService = {
             ],
           }
         : {}),
+      // An explicit base overrides scope: "show this base's variants" is a
+      // different question from "show only products with no base".
+      ...(query.baseProductId
+        ? { baseProductId: query.baseProductId }
+        : query.scope === 'base'
+          ? { baseProductId: null }
+          : {}),
     };
 
     const [rows, total] = await Promise.all([
@@ -99,15 +113,37 @@ export const productsService = {
     };
   },
 
+  /** Products a new variant can point at: bases only, one level deep. */
+  async baseOptions(): Promise<{ id: string; sku: string; name: string }[]> {
+    return productsRepository.listBaseOptions();
+  },
+
   async create(input: CreateProductBody): Promise<ProductDetailResponse> {
-    if (await productsRepository.findBySku(input.sku)) {
-      throw new ConflictError('DUPLICATE_SKU', 'That SKU is already in use');
+    if (input.baseProductId) {
+      const base = await productsRepository.findById(input.baseProductId);
+      if (!base) throw new NotFoundError('NOT_FOUND', 'No such base product');
+      if (base.baseProductId) {
+        throw new ConflictError(
+          'INVALID_BASE_PRODUCT',
+          'That product is itself a variant and cannot be used as a base',
+        );
+      }
     }
 
-    const product = await productsRepository.insert({
-      sku: input.sku,
-      name: input.name,
-      description: input.description ?? null,
+    const product = await prisma.$transaction(async (tx) => {
+      const sku = await issueCode(tx, CODE_PREFIX.PRODUCT);
+      return productsRepository.insert(
+        {
+          sku,
+          name: input.name,
+          description: input.description ?? null,
+          pcbLabelText: input.pcbLabelText ?? null,
+          ...(input.baseProductId
+            ? { baseProduct: { connect: { id: input.baseProductId } } }
+            : {}),
+        },
+        tx,
+      );
     });
 
     return this.getDetail(product.id);
@@ -133,6 +169,7 @@ export const productsService = {
       // SKU is immutable after creation.
       ...(patch.name === undefined ? {} : { name: patch.name }),
       ...(patch.description === undefined ? {} : { description: patch.description }),
+      ...(patch.pcbLabelText === undefined ? {} : { pcbLabelText: patch.pcbLabelText }),
       ...(patch.isActive === undefined ? {} : { isActive: patch.isActive }),
     });
 

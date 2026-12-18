@@ -7,8 +7,10 @@ import { cn } from '@/shared/lib/utils';
 
 export function Label({
   className,
+  required,
+  children,
   ...props
-}: ComponentProps<typeof LabelPrimitive.Root>) {
+}: ComponentProps<typeof LabelPrimitive.Root> & { required?: boolean }) {
   return (
     <LabelPrimitive.Root
       data-slot="label"
@@ -18,6 +20,13 @@ export function Label({
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+      {required ? (
+        <span className="text-destructive" aria-hidden>
+          *
+        </span>
+      ) : null}
+    </LabelPrimitive.Root>
   );
 }

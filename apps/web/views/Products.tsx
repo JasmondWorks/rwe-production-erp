@@ -3,13 +3,15 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useQueryState } from "nuqs";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ListTree, Pencil, Plus, Search, TriangleAlert } from "lucide-react";
 
 import {
   createProductSchema,
   useCreateProduct,
+  useProductBaseOptions,
   useProducts,
   useUpdateProduct,
   type CreateProductValues,
@@ -32,8 +34,13 @@ export default function Products() {
   // Only ADMIN manages products and BOMs (FRD section 2).
   const canManage = role === "ADMIN";
 
+  // "Base products" collapses variants under their base; "All" is the flat
+  // list. Lives in the URL alongside search/page so a filtered view survives
+  // a refresh or travels in a link.
+  const [scope, setScope] = useQueryState("scope", { defaultValue: "all" });
   const listQuery = useMasterDataQuery();
-  const list = useProducts(listQuery.query);
+  const list = useProducts({ ...listQuery.query, scope });
+  const { options: baseOptions } = useProductBaseOptions();
   const { createProduct, isCreating } = useCreateProduct();
   const { updateProduct, isUpdating } = useUpdateProduct();
 
@@ -42,26 +49,26 @@ export default function Products() {
 
   const form = useForm<CreateProductValues>({
     resolver: zodResolver(createProductSchema),
-    defaultValues: { sku: "", name: "" },
+    defaultValues: { name: "" },
   });
 
   useEffect(() => {
     form.reset(
       editing
         ? {
-            sku: editing.sku,
             name: editing.name,
             description: editing.description ?? undefined,
+            pcbLabelText: editing.pcbLabelText ?? undefined,
           }
-        : { sku: "", name: "" },
+        : { name: "", baseProductId: undefined },
     );
   }, [editing, form]);
 
   const onSubmit = async (values: CreateProductValues) => {
     try {
       if (editing) {
-        // SKU is immutable after creation.
-        const { sku: _sku, ...patch } = values;
+        // Lineage is fixed at creation — never sent on an update.
+        const { baseProductId: _baseProductId, ...patch } = values;
         await updateProduct({ id: editing.id, ...patch });
         toast.success("Product updated");
         setIsOpen(false);
@@ -77,10 +84,6 @@ export default function Products() {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not save";
-      if (message.toLowerCase().includes("sku")) {
-        form.setError("sku", { message });
-        return;
-      }
       form.setError("root", { message });
     }
   };
@@ -99,6 +102,16 @@ export default function Products() {
       ),
     },
     { key: "name", header: "Product", cell: (row) => row.name },
+    {
+      key: "baseProduct",
+      header: "Variant of",
+      cell: (row) =>
+        row.baseProductSku ? (
+          <span className="font-mono text-caption text-text-2">{row.baseProductSku}</span>
+        ) : (
+          <Badge variant="secondary">Base</Badge>
+        ),
+    },
     {
       key: "bomItemCount",
       header: "BOM lines",
@@ -156,7 +169,7 @@ export default function Products() {
   return (
     <section className="flex flex-col gap-6">
       <PageHeader
-        title="Products"
+        title="Products Catalogue"
         description="What you build. A product needs a bill of materials before a production run can start."
         actions={
           canManage ? (
@@ -168,20 +181,33 @@ export default function Products() {
               }}
             >
               <Plus />
-              Add product
+              Add to catalogue
             </Button>
           ) : null
         }
       />
 
-      <InputGroup
-        label="Search"
-        placeholder="SKU or name"
-        iconLeft={<Search className="size-4" />}
-        value={listQuery.search}
-        onValueChange={listQuery.setSearch}
-        className="max-w-xs"
-      />
+      <div className="flex flex-wrap items-end gap-3">
+        <InputGroup
+          label="Search"
+          placeholder="SKU or name"
+          iconLeft={<Search className="size-4" />}
+          value={listQuery.search}
+          onValueChange={listQuery.setSearch}
+          className="max-w-xs"
+        />
+        <InputGroup
+          label="Show"
+          type="select"
+          options={[
+            { value: "all", label: "All products" },
+            { value: "base", label: "Base products only" },
+          ]}
+          value={scope}
+          onValueChange={(next) => void setScope(next === "all" ? null : next)}
+          className="max-w-48"
+        />
+      </div>
 
       <Table
         caption="Products"
@@ -211,7 +237,7 @@ export default function Products() {
           setIsOpen(false);
           setEditing(null);
         }}
-        title={editing ? `Edit ${editing.sku}` : "Add product"}
+        title={editing ? `Edit ${editing.sku}` : "Add to catalogue"}
         cancelText="Cancel"
         confirmText={isCreating || isUpdating ? "Saving…" : "Save"}
         isConfirmDisabled={isCreating || isUpdating}
@@ -224,14 +250,6 @@ export default function Products() {
       >
         <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
           <InputGroup
-            label="SKU"
-            required
-            disabled={Boolean(editing)}
-            helpText={editing ? "SKU cannot be changed." : undefined}
-            error={form.formState.errors.sku?.message}
-            {...form.register("sku")}
-          />
-          <InputGroup
             label="Name"
             required
             error={form.formState.errors.name?.message}
@@ -243,6 +261,37 @@ export default function Products() {
             error={form.formState.errors.description?.message}
             {...form.register("description")}
           />
+          <InputGroup
+            label="PCB label text"
+            type="textarea"
+            helpText="What gets printed on the board's own label — silkscreen text, revision, whatever the assembler needs. Leave blank to print just the SKU and name."
+            error={form.formState.errors.pcbLabelText?.message}
+            {...form.register("pcbLabelText")}
+          />
+          {/* Base product is fixed for the variant's lifetime once set, so it
+              only makes sense while creating — editing an existing product
+              never shows this field. */}
+          {!editing ? (
+            <Controller
+              control={form.control}
+              name="baseProductId"
+              render={({ field }) => (
+                <InputGroup
+                  label="Base product"
+                  type="select"
+                  helpText="Leave unset for a base product. Pick one to add this as a variant/model of it."
+                  placeholder="None (this is a base product)"
+                  options={baseOptions.map((option) => ({
+                    value: option.id,
+                    label: `${option.sku} — ${option.name}`,
+                  }))}
+                  value={field.value ?? ""}
+                  onValueChange={(next) => field.onChange(next === "" ? undefined : next)}
+                  error={form.formState.errors.baseProductId?.message}
+                />
+              )}
+            />
+          ) : null}
         </form>
       </Modal>
     </section>

@@ -7,6 +7,7 @@ import type { ApiResponse, Paged, QueryOptions } from "@/shared/api/types";
 import type {
   CreateProductValues,
   Product,
+  ProductBaseOption,
   ProductDetail,
   PutBomValues,
   UpdateProductValues,
@@ -40,6 +41,17 @@ export async function getProductByIdAction(id: string) {
     );
     return response.data.product;
   }, "Could not load that product");
+}
+
+/** Base-eligible products — a variant can point at one of these, not at another variant. */
+export async function getProductBaseOptionsAction() {
+  return withSafeAction(async () => {
+    const response = await apiClient<ApiResponse<{ products: ProductBaseOption[] }>>(
+      "/products/base-options",
+      { method: "GET" },
+    );
+    return response.data.products;
+  }, "Could not load base products");
 }
 
 export async function createProductAction(body: CreateProductValues) {

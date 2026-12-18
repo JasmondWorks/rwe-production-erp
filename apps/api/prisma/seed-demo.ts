@@ -149,7 +149,6 @@ async function main(): Promise<void> {
 
   console.log('Creating a product and its BOM…');
   const board = await productsService.create({
-    sku: 'BOARD-SENSOR-V2',
     name: 'Sensor board v2',
     description: 'Custom PCB, revision 2',
   });

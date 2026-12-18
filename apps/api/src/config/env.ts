@@ -40,6 +40,27 @@ const envSchema = z.object({
    * unavailable and the UI simply does not offer it.
    */
   MOUSER_SEARCH_API_KEY: z.string().optional(),
+
+  /**
+   * Daily low-stock digest email, OPTIONAL on the same principle as the
+   * Mouser key above: nothing here blocks the two core flows, so a missing
+   * SMTP config just means the digest never schedules rather than the API
+   * failing to boot.
+   *
+   * All five of SMTP_HOST/PORT/USER/PASS/FROM and LOW_STOCK_ALERT_EMAILS
+   * must be set for the digest to run; `notifications.ts` checks that at
+   * startup, not here, since "some but not all set" is a config mistake
+   * worth logging loudly rather than a silent partial feature.
+   */
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().optional(),
+  /** Comma-separated recipient list for the low-stock digest. */
+  LOW_STOCK_ALERT_EMAILS: z.string().optional(),
+  /** UTC hour (0-23) the daily digest runs at. */
+  LOW_STOCK_ALERT_HOUR: z.coerce.number().int().min(0).max(23).default(7),
 });
 
 const parsed = envSchema.safeParse(process.env);

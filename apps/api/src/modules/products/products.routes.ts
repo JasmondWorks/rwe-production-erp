@@ -33,6 +33,13 @@ productsRoutes.post(
   productsController.create,
 );
 
+// Must come before /:id or "base-options" would be read as an id.
+productsRoutes.get(
+  '/base-options',
+  authorize(...PERMISSIONS.MANAGE_PRODUCTS),
+  productsController.listBaseOptions,
+);
+
 productsRoutes.get(
   '/:id',
   authorize(...PERMISSIONS.VIEW_PRODUCTS),

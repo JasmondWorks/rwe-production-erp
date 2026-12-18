@@ -5,7 +5,28 @@ const LOW_STOCK_LIMIT = 10;
 const ACTIVE_RUN_LIMIT = 5;
 const RECENT_LIMIT = 5;
 
+/** No real catalogue has more than this many components below reorder level. */
+const ALL_LOW_STOCK_LIMIT = 10_000;
+
+export interface LowStockItem {
+  sku: string;
+  name: string;
+  onHand: number;
+  reorderLevel: number;
+}
+
 export const dashboardService = {
+  /** Every component at or below reorder level, unlimited — for the digest email, not the UI. */
+  async lowStockItems(): Promise<LowStockItem[]> {
+    const rows = await dashboardRepository.lowStock(ALL_LOW_STOCK_LIMIT);
+    return rows.map((row) => ({
+      sku: row.sku,
+      name: row.name,
+      onHand: row.onHand,
+      reorderLevel: row.reorderLevel,
+    }));
+  },
+
   async summary(): Promise<DashboardResponse> {
     const [lowStock, activeRuns, intake, finished] = await Promise.all([
       dashboardRepository.lowStock(LOW_STOCK_LIMIT),

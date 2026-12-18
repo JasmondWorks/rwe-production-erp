@@ -27,13 +27,19 @@ export const storageService = {
     { rack, location, bin }: PlacementInput,
     db: Db = prisma,
   ): Promise<PlacementIds> {
-    const rackId = rack ? (await storageRepository.ensureRack(area, rack, db)).id : null;
+    // Stored upper case so a typed "s1" and a picked "S1" resolve to the same
+    // row — PlacementFields.tsx's lookups assume this contract.
+    const rackId = rack
+      ? (await storageRepository.ensureRack(area, rack.toUpperCase(), db)).id
+      : null;
     const locationId =
       rackId && location
-        ? (await storageRepository.ensureLocation(rackId, location, db)).id
+        ? (await storageRepository.ensureLocation(rackId, location.toUpperCase(), db)).id
         : null;
     const binId =
-      locationId && bin ? (await storageRepository.ensureBin(locationId, bin, db)).id : null;
+      locationId && bin
+        ? (await storageRepository.ensureBin(locationId, bin.toUpperCase(), db)).id
+        : null;
 
     return { rackId, locationId, binId };
   },
